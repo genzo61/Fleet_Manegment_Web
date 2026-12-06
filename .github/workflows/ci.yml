@@ -18,7 +18,7 @@ concurrency:
 
 env:
   BACKEND_REPO: genzo61/yektemak-autonomous-pallet-robot-
-  BACKEND_REF: movera
+  BACKEND_REF: main
 
 jobs:
   web:
