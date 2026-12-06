@@ -1,0 +1,86 @@
+# Movera operator paneli CI: lint + tip kontrolu + birim testleri + derleme + uctan uca testler + Docker imaji.
+# Uctan uca testler gercek filo backend'ine karsi calisir; backend ana repodan (fleet/) alinir.
+# main'e push'ta imaj GHCR'a (ghcr.io/<sahip>/movera-web) yayinlanir; PR'larda sadece derlenir.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BACKEND_REPO: genzo61/yektemak-autonomous-pallet-robot-
+  BACKEND_REF: movera
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Uretilmis API istemcisi guncel mi
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/generated
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Filo backend'i (ana repo)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.BACKEND_REPO }}
+          ref: ${{ env.BACKEND_REF }}
+          path: backend
+          sparse-checkout: fleet
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/fleet/uv.lock
+      - name: Playwright (gercek filo backend'i)
+        env:
+          FLEET_DIR: backend/fleet
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+      - name: Docker imaji
+        uses: ./.github/actions/docker-image
+        with:
+          name: movera-web
+          context: .
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  api-drift:
+    # Ana repodaki API semasi degistiyse uyarir (istemciyi `npm run sync:api && npm run gen:api` ile guncelleyin).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sema ana repoyla ayni mi
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${BACKEND_REPO}/${BACKEND_REF}/docs/api/openapi.yaml" -o /tmp/openapi.yaml
+          if ! diff -q api/openapi.yaml /tmp/openapi.yaml; then
+            echo "::warning::api/openapi.yaml ana repodan farkli: npm run sync:api && npm run gen:api"
+          fi

@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "gen:api": "orval --config orval.config.ts"
+    "gen:api": "orval --config orval.config.ts",
+    "sync:api": "curl -fsSL \"${MOVERA_API_SPEC_URL:-https://raw.githubusercontent.com/genzo61/yektemak-autonomous-pallet-robot-/movera/docs/api/openapi.yaml}\" -o api/openapi.yaml"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.2",

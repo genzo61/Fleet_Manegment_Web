@@ -1,8 +1,9 @@
-// Uretilen API istemcisi: `npm run gen:api` (kaynak: docs/api/openapi.yaml, filo backend'inden uretilir).
+// Uretilen API istemcisi: `npm run gen:api` (kaynak: api/openapi.yaml). Sema filo backend'inden uretilir ve
+// ana repodan `npm run sync:api` ile guncellenir.
 // Ciktiyi elle duzenleme; CI uretip fark olmadigini kontrol eder.
 import { defineConfig } from "orval";
 
-const input = { target: "../docs/api/openapi.yaml" };
+const input = { target: "api/openapi.yaml" };
 
 export default defineConfig({
   movera: {

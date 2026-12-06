@@ -1,0 +1,23 @@
+# Haftalik bagimlilik guncellemeleri; kucuk/yama surumleri tek PR'da gruplanir.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      web-minor:
+        update-types: [minor, patch]
+    commit-message: { prefix: "chore" }
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "chore(docker)" }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message: { prefix: "chore(ci)" }

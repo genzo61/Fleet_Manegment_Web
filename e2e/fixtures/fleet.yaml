@@ -1,7 +1,7 @@
 # Playwright e2e: gercek filo backend'i, ROS koprusu yok (clock: wall), bellek modu.
-# Yollar web/ dizinine gore (playwright webServer cwd).
-stations_file: ../fleet/tests/data/stations.yaml
-erp_locations_file: ../fleet/tests/data/erp_locations.yaml
+# Yollar repo kokune gore (playwright webServer cwd).
+stations_file: e2e/fixtures/stations.yaml
+erp_locations_file: e2e/fixtures/erp_locations.yaml
 robots: [robot1, robot2]
 homes: [CH_1, CH_2]
 db_path: ""
