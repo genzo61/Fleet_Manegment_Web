@@ -24,7 +24,7 @@ export function EstopButton() {
   const on = !allStopped;
   return (
     <Can perm="fleet.control">
-      <button className={cn("estop-btn inline-flex min-h-14 items-center gap-2.5 rounded-xl border-[3px] border-[#ff8a8a] px-[22px] font-extrabold tracking-wide text-white hover:brightness-110",
+      <button className={cn("estop-btn mx-1 inline-flex min-h-[52px] items-center gap-2.5 rounded-md px-5 font-cond text-[1.15rem] font-bold tracking-wide text-white hover:brightness-110",
                             allStopped && "active")}
               onClick={() => setAsk(true)} aria-label={on ? t("estop.button") : t("estop.release_all")}>
         <Icon name="stop" size={24} />{on ? t("estop.button") : t("estop.release_all")}

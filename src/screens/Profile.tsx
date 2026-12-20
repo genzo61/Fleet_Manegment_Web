@@ -74,7 +74,7 @@ export default function Profile() {
           <CardHeader><CardTitle>{t("profile.account")}</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center gap-3.5">
-              <span className="grid size-14 place-items-center rounded-md bg-surface-3 font-mono text-xl font-bold uppercase text-primary"
+              <span className="grid size-14 place-items-center rounded-md bg-surface-3 font-cond text-xl font-bold uppercase text-primary"
                     aria-hidden="true">{(user.display_name || user.user).slice(0, 2)}</span>
               <div>
                 <div className="text-lg font-semibold">{user.display_name || user.user}</div>
@@ -84,7 +84,7 @@ export default function Profile() {
               <Badge tone="info"><Icon name="shield" size={14} />{t(`role.${user.role}`)}</Badge>
             </div>
             <div>
-              <div className="mb-2 text-[0.8rem] font-semibold uppercase tracking-wider text-faint">{t("profile.permissions")}</div>
+              <h2 className="mb-2 text-[1rem] text-muted-foreground">{t("profile.permissions")}</h2>
               <ul className="m-0 grid list-none gap-1.5 p-0">
                 {perms.map((p) => (
                   <li key={p} className="flex items-center gap-2 text-[0.9rem]">

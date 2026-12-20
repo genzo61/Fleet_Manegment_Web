@@ -35,7 +35,7 @@ export default {
 
   "login.title": "Operatör girişi", "login.user": "Kullanıcı adı", "login.password": "Parola", "login.submit": "Giriş yap",
   "login.failed": "Kullanıcı adı ya da parola hatalı.", "login.locked": "Çok fazla deneme. 1 dakika sonra tekrar deneyin.",
-  "login.unavailable": "Filo yöneticisine ulaşılamıyor.", "login.hint": "Kullanıcı eklemek için: python3 fleet/scripts/add_user.py <ad> <rol>",
+  "login.unavailable": "Filo yöneticisine ulaşılamıyor.", "login.hint": "Hesabınız yoksa yöneticinizden isteyin.",
 
   "common.cancel": "Vazgeç", "common.close": "Kapat", "common.save": "Kaydet", "common.confirm": "Onayla",
   "common.back": "Geri", "common.next": "İleri", "common.none": "yok", "common.all": "Tümü", "common.search": "Ara",

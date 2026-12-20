@@ -17,7 +17,7 @@ export function SegmentedItem({ className, ...props }: React.ComponentProps<"but
       type="button"
       className={cn(
         "inline-flex min-h-9 items-center gap-1 bg-surface-2 px-3 text-muted-foreground " +
-          "aria-pressed:bg-primary aria-pressed:text-white",
+          "aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-primary-foreground",
         className,
       )}
       {...props}

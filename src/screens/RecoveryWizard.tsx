@@ -44,7 +44,7 @@ export default function RecoveryWizard({ alarm, erpCodes = {}, onClose, onDone }
           <li key={n} className={cn("flex flex-1 items-center gap-2 text-[0.85rem] text-faint", step === n && "text-foreground")}
               aria-current={step === n ? "step" : undefined}>
             <b className={cn("grid size-[26px] place-items-center rounded-full border-2 border-border-strong",
-                             step === n && "border-primary bg-primary text-white", step > n && "border-ok bg-ok text-white")}>
+                             step === n && "border-primary bg-primary text-primary-foreground", step > n && "border-ok bg-ok text-white")}>
               {step > n ? "✓" : n}
             </b>{t(`wiz.s${n}`)}
           </li>

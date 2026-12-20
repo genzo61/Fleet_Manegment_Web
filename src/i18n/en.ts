@@ -35,7 +35,7 @@ export default {
 
   "login.title": "Operator sign-in", "login.user": "Username", "login.password": "Password", "login.submit": "Sign in",
   "login.failed": "Wrong username or password.", "login.locked": "Too many attempts. Try again in 1 minute.",
-  "login.unavailable": "Cannot reach the fleet manager.", "login.hint": "To add a user: python3 fleet/scripts/add_user.py <name> <role>",
+  "login.unavailable": "Cannot reach the fleet manager.", "login.hint": "No account? Ask your administrator.",
 
   "common.cancel": "Cancel", "common.close": "Close", "common.save": "Save", "common.confirm": "Confirm",
   "common.back": "Back", "common.next": "Next", "common.none": "none", "common.all": "All", "common.search": "Search",
