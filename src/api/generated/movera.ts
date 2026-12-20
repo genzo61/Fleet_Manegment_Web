@@ -5,7 +5,8 @@
  * ERP/WMS entegrasyonu ve operator paneli icin senkron, kimlik dogrulamali filo API'si.
  *
  * * Butun uclar (`/healthz`, `/auth/login`, `/auth/logout` haric) kimlik ister: `Authorization: Bearer <api-key>`
- *   (ERP) **ya da** panel oturum cerezi `movera_session`. Roller hiyerarsiktir: `erp` < `operator` < `admin`.
+ *   (ERP) **ya da** panel oturum cerezi `movera_session`. Her rolun sabit bir izin kumesi vardir (`GET /auth/me`
+ *   `permissions`); yetkisiz istek 403 `FORBIDDEN`. Roller: `admin`, `operator`, `technician`, `erp`, `viewer`.
  * * Cerezle gelen degistirici isteklerde (GET disi) `X-Requested-With` basligi zorunludur (yoksa 403 `CSRF`).
  *   `Authorization` basligi varsa cerez dikkate alinmaz.
  * * Hata govdesi her zaman `Error` semasindadir; `error.code` makine, `error.message` operator icin Turkcedir.
@@ -43,6 +44,7 @@ import type {
   AlarmResolve,
   Analytics,
   AnomalyReport,
+  AuditList,
   BatteryReport,
   DemandForecast,
   Error,
@@ -60,7 +62,10 @@ import type {
   Health,
   Heatmap,
   InsightsSummary,
+  License,
+  LicenseUpload,
   ListAlarmsParams,
+  ListAuditParams,
   ListEventsParams,
   ListOrdersParams,
   ListOutboxParams,
@@ -80,6 +85,8 @@ import type {
   OutboxRetry,
   Pallet,
   PalletList,
+  PasswordChange,
+  PasswordReset,
   Relocate,
   RetrainResult,
   RobotList,
@@ -87,6 +94,10 @@ import type {
   SimResult,
   StationList,
   Timeline,
+  User,
+  UserCreate,
+  UserList,
+  UserUpdate,
   WorkOrder,
   WorkOrderComplete,
   WorkOrderCreate
@@ -143,7 +154,7 @@ export const getCreateOrderUrl = () => {
 }
 
 /**
- * Rol erp+. Dogrulama, istasyon rezervasyonu ve kayit tek kritik bolgede yapilir.
+ * Izin `orders.manage`. Dogrulama, istasyon rezervasyonu ve kayit tek kritik bolgede yapilir.
  *
  * * Ayni `Idempotency-Key` + ayni govde -> saklanan cevap aynen doner (`Idempotent-Replayed: true`).
  * * Ayni `Idempotency-Key` + farkli govde -> 409 `IDEMPOTENCY_KEY_REUSED`.
@@ -202,7 +213,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateOrderMutationVariables = {data: OrderCreate}
 
     /**
- * Rol erp+. Dogrulama, istasyon rezervasyonu ve kayit tek kritik bolgede yapilir.
+ * Izin `orders.manage`. Dogrulama, istasyon rezervasyonu ve kayit tek kritik bolgede yapilir.
  *
  * * Ayni `Idempotency-Key` + ayni govde -> saklanan cevap aynen doner (`Idempotent-Replayed: true`).
  * * Ayni `Idempotency-Key` + farkli govde -> 409 `IDEMPOTENCY_KEY_REUSED`.
@@ -440,8 +451,9 @@ export const getCancelOrderUrl = (id: string,) => {
 }
 
 /**
- * Rol erp+. Siradaki siparis hemen `cancelled` olur (200). Calisan siparise robota guvenli iptal
- * gider, durum `cancelling` (202); sonuc `order.cancelled` olayi ile bildirilir. Bitmis siparis 409 `ORDER_FINISHED`.
+ * Izin `orders.manage`. Siradaki siparis hemen `cancelled` olur (200). Calisan siparise
+ * robota guvenli iptal gider, durum `cancelling` (202); sonuc `order.cancelled` olayi ile bildirilir. Bitmis siparis
+ * 409 `ORDER_FINISHED`.
  * @summary Siparisi iptal et
  */
 export const cancelOrder = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<Order> => {
@@ -494,8 +506,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CancelOrderMutationVariables = {id: string}
 
     /**
- * Rol erp+. Siradaki siparis hemen `cancelled` olur (200). Calisan siparise robota guvenli iptal
- * gider, durum `cancelling` (202); sonuc `order.cancelled` olayi ile bildirilir. Bitmis siparis 409 `ORDER_FINISHED`.
+ * Izin `orders.manage`. Siradaki siparis hemen `cancelled` olur (200). Calisan siparise
+ * robota guvenli iptal gider, durum `cancelling` (202); sonuc `order.cancelled` olayi ile bildirilir. Bitmis siparis
+ * 409 `ORDER_FINISHED`.
  * @summary Siparisi iptal et
  */
 export const useCancelOrder = <TError = Error,
@@ -1030,9 +1043,9 @@ export const getRelocatePalletUrl = (id: string,) => {
 }
 
 /**
- * Rol operator+. `station` ya da `location` (ERP kodu) zorunlu. Ilgili `pallet_recovery` alarmi cozulur,
- * `pallet.moved` (reason=manual) yayinlanir. Robot hala yuklu bildiriyorsa 409 `ROBOT_STILL_LOADED`; istasyon doluysa
- * 409 `DROP_OCCUPIED`.
+ * Izin `fleet.control` ya da `inventory.manage`. `station` ya da `location` (ERP kodu) zorunlu.
+ * Ilgili `pallet_recovery` alarmi cozulur, `pallet.moved` (reason=manual) yayinlanir. Robot hala yuklu bildiriyorsa
+ * 409 `ROBOT_STILL_LOADED`; istasyon doluysa 409 `DROP_OCCUPIED`.
  * @summary Paleti elle yeniden konumlandir (kurtarma)
  */
 export const relocatePallet = async (id: string,
@@ -1086,9 +1099,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RelocatePalletMutationVariables = {id: string;data: Relocate}
 
     /**
- * Rol operator+. `station` ya da `location` (ERP kodu) zorunlu. Ilgili `pallet_recovery` alarmi cozulur,
- * `pallet.moved` (reason=manual) yayinlanir. Robot hala yuklu bildiriyorsa 409 `ROBOT_STILL_LOADED`; istasyon doluysa
- * 409 `DROP_OCCUPIED`.
+ * Izin `fleet.control` ya da `inventory.manage`. `station` ya da `location` (ERP kodu) zorunlu.
+ * Ilgili `pallet_recovery` alarmi cozulur, `pallet.moved` (reason=manual) yayinlanir. Robot hala yuklu bildiriyorsa
+ * 409 `ROBOT_STILL_LOADED`; istasyon doluysa 409 `DROP_OCCUPIED`.
  * @summary Paleti elle yeniden konumlandir (kurtarma)
  */
 export const useRelocatePallet = <TError = Error,
@@ -1400,7 +1413,7 @@ export const getSetEstopUrl = () => {
 }
 
 /**
- * Rol operator+. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
+ * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
  * @summary Acil durdurma (robot bazli ya da tum filo)
  */
 export const setEstop = async (estopRequest: EstopRequest, options?: Parameters<typeof apiFetch>[1]): Promise<EstopState> => {
@@ -1453,7 +1466,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetEstopMutationVariables = {data: EstopRequest}
 
     /**
- * Rol operator+. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
+ * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
  * @summary Acil durdurma (robot bazli ya da tum filo)
  */
 export const useSetEstop = <TError = Error,
@@ -1548,7 +1561,7 @@ export const getSetModeUrl = () => {
 }
 
 /**
- * @summary Calisma modu (manual | auto | erp), rol admin
+ * @summary Calisma modu (manual | auto | erp), izin fleet.mode
  */
 export const setMode = async (modeRequest: ModeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<FleetControl> => {
 
@@ -1599,7 +1612,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetModeMutationError = Error
     export type SetModeMutationVariables = {data: ModeRequest}
 
-    /** @summary Calisma modu (manual | auto | erp), rol admin */
+    /** @summary Calisma modu (manual | auto | erp), izin fleet.mode */
 export const useSetMode = <TError = Error,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMode>>, TError,SetModeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -3635,6 +3648,694 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListUsersUrl = () => {
+
+
+
+
+  return `/api/v2/users`
+}
+
+/**
+ * @summary Panel kullanicilari (izin users.manage)
+ */
+export const listUsers = async ( options?: Parameters<typeof apiFetch>[1]): Promise<UserList> => {
+
+  return apiFetch<UserList>(getListUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListUsersQueryKey = () => {
+    return [
+    `/api/v2/users`
+    ] as const;
+    }
+
+
+export const getListUsersQueryOptions = <TData = Awaited<ReturnType<typeof listUsers>>, TError = Error>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListUsersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsers>>> = ({ signal }) => listUsers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>
+export type ListUsersQueryError = Error
+
+
+/** @summary Panel kullanicilari (izin users.manage) */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = Error>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Panel kullanicilari (izin users.manage) */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = Error>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Panel kullanicilari (izin users.manage) */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = Error>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Panel kullanicilari (izin users.manage) */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = Error>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListUsersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateUserUrl = () => {
+
+
+
+
+  return `/api/v2/users`
+}
+
+/**
+ * Lisanstaki `max_users` dolduysa 409 `LICENSE_LIMIT`.
+ * @summary Kullanici ekle
+ */
+export const createUser = async (userCreate: UserCreate, options?: Parameters<typeof apiFetch>[1]): Promise<User> => {
+
+  return apiFetch<User>(getCreateUserUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(userCreate)
+  }
+);}
+
+
+
+
+
+export const getCreateUserMutationKey = () => ['createUser'] as const;
+
+export const getCreateUserMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext> => {
+
+const mutationKey = getCreateUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUser>>, CreateUserMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createUser(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateUserMutationResult = NonNullable<Awaited<ReturnType<typeof createUser>>>
+    export type CreateUserMutationBody = UserCreate
+    export type CreateUserMutationError = Error
+    export type CreateUserMutationVariables = {data: UserCreate}
+
+    /**
+ * Lisanstaki `max_users` dolduysa 409 `LICENSE_LIMIT`.
+ * @summary Kullanici ekle
+ */
+export const useCreateUser = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,CreateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createUser>>,
+        TError,
+        CreateUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateUserMutationOptions(options), queryClient);
+    }
+
+export const getUpdateUserUrl = (id: number,) => {
+
+
+
+
+  return `/api/v2/users/${id}`
+}
+
+/**
+ * Kendi rolunu dusuremez / kendini pasiflestiremez (409 `SELF_CHANGE`); son aktif admin korunur (409 `LAST_ADMIN`). Rol ya da aktiflik degisirse kullanicinin oturumlari kapanir.
+ * @summary Kullaniciyi guncelle (rol, ad, e-posta, aktiflik)
+ */
+export const updateUser = async (id: number,
+    userUpdate: UserUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<User> => {
+
+  return apiFetch<User>(getUpdateUserUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(userUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateUserMutationKey = () => ['updateUser'] as const;
+
+export const getUpdateUserMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext> => {
+
+const mutationKey = getUpdateUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUser>>, UpdateUserMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateUser(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateUser>>>
+    export type UpdateUserMutationBody = UserUpdate
+    export type UpdateUserMutationError = Error
+    export type UpdateUserMutationVariables = {id: number;data: UserUpdate}
+
+    /**
+ * Kendi rolunu dusuremez / kendini pasiflestiremez (409 `SELF_CHANGE`); son aktif admin korunur (409 `LAST_ADMIN`). Rol ya da aktiflik degisirse kullanicinin oturumlari kapanir.
+ * @summary Kullaniciyi guncelle (rol, ad, e-posta, aktiflik)
+ */
+export const useUpdateUser = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateUser>>,
+        TError,
+        UpdateUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateUserMutationOptions(options), queryClient);
+    }
+
+export const getResetPasswordUrl = (id: number,) => {
+
+
+
+
+  return `/api/v2/users/${id}/reset-password`
+}
+
+/**
+ * @summary Kullanicinin parolasini sifirla
+ */
+export const resetPassword = async (id: number,
+    passwordReset: PasswordReset, options?: Parameters<typeof apiFetch>[1]): Promise<User> => {
+
+  return apiFetch<User>(getResetPasswordUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passwordReset)
+  }
+);}
+
+
+
+
+
+export const getResetPasswordMutationKey = () => ['resetPassword'] as const;
+
+export const getResetPasswordMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,ResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,ResetPasswordMutationVariables, TContext> => {
+
+const mutationKey = getResetPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetPassword>>, ResetPasswordMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resetPassword(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof resetPassword>>>
+    export type ResetPasswordMutationBody = PasswordReset
+    export type ResetPasswordMutationError = Error
+    export type ResetPasswordMutationVariables = {id: number;data: PasswordReset}
+
+    /** @summary Kullanicinin parolasini sifirla */
+export const useResetPassword = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,ResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetPassword>>,
+        TError,
+        ResetPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResetPasswordMutationOptions(options), queryClient);
+    }
+
+export const getChangePasswordUrl = () => {
+
+
+
+
+  return `/api/v2/auth/password`
+}
+
+/**
+ * Basarida butun oturumlarin kapanir, bu istege yeni oturum cerezi doner.
+ * @summary Kendi parolani degistir (yalniz panel oturumu)
+ */
+export const changePassword = async (passwordChange: PasswordChange, options?: Parameters<typeof apiFetch>[1]): Promise<Ok> => {
+
+  return apiFetch<Ok>(getChangePasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passwordChange)
+  }
+);}
+
+
+
+
+
+export const getChangePasswordMutationKey = () => ['changePassword'] as const;
+
+export const getChangePasswordMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePassword>>, TError,ChangePasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changePassword>>, TError,ChangePasswordMutationVariables, TContext> => {
+
+const mutationKey = getChangePasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changePassword>>, ChangePasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  changePassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangePasswordMutationResult = NonNullable<Awaited<ReturnType<typeof changePassword>>>
+    export type ChangePasswordMutationBody = PasswordChange
+    export type ChangePasswordMutationError = Error
+    export type ChangePasswordMutationVariables = {data: PasswordChange}
+
+    /**
+ * Basarida butun oturumlarin kapanir, bu istege yeni oturum cerezi doner.
+ * @summary Kendi parolani degistir (yalniz panel oturumu)
+ */
+export const useChangePassword = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePassword>>, TError,ChangePasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changePassword>>,
+        TError,
+        ChangePasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangePasswordMutationOptions(options), queryClient);
+    }
+
+export const getGetLicenseUrl = () => {
+
+
+
+
+  return `/api/v2/license`
+}
+
+/**
+ * @summary Urun lisansi durumu
+ */
+export const getLicense = async ( options?: Parameters<typeof apiFetch>[1]): Promise<License> => {
+
+  return apiFetch<License>(getGetLicenseUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLicenseQueryKey = () => {
+    return [
+    `/api/v2/license`
+    ] as const;
+    }
+
+
+export const getGetLicenseQueryOptions = <TData = Awaited<ReturnType<typeof getLicense>>, TError = Error>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLicense>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLicenseQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLicense>>> = ({ signal }) => getLicense({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLicense>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLicenseQueryResult = NonNullable<Awaited<ReturnType<typeof getLicense>>>
+export type GetLicenseQueryError = Error
+
+
+/** @summary Urun lisansi durumu */
+export function useGetLicense<TData = Awaited<ReturnType<typeof getLicense>>, TError = Error>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLicense>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLicense>>,
+          TError,
+          Awaited<ReturnType<typeof getLicense>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Urun lisansi durumu */
+export function useGetLicense<TData = Awaited<ReturnType<typeof getLicense>>, TError = Error>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLicense>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLicense>>,
+          TError,
+          Awaited<ReturnType<typeof getLicense>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Urun lisansi durumu */
+export function useGetLicense<TData = Awaited<ReturnType<typeof getLicense>>, TError = Error>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLicense>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Urun lisansi durumu */
+export function useGetLicense<TData = Awaited<ReturnType<typeof getLicense>>, TError = Error>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLicense>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLicenseQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadLicenseUrl = () => {
+
+
+
+
+  return `/api/v2/license`
+}
+
+/**
+ * Imza gecersizse 422 `LICENSE_INVALID`. Lisans suresi bitmis olsa da calisir.
+ * @summary Lisans yukle (izin license.manage)
+ */
+export const uploadLicense = async (licenseUpload: LicenseUpload, options?: Parameters<typeof apiFetch>[1]): Promise<License> => {
+
+  return apiFetch<License>(getUploadLicenseUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(licenseUpload)
+  }
+);}
+
+
+
+
+
+export const getUploadLicenseMutationKey = () => ['uploadLicense'] as const;
+
+export const getUploadLicenseMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadLicense>>, TError,UploadLicenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadLicense>>, TError,UploadLicenseMutationVariables, TContext> => {
+
+const mutationKey = getUploadLicenseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadLicense>>, UploadLicenseMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadLicense(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadLicenseMutationResult = NonNullable<Awaited<ReturnType<typeof uploadLicense>>>
+    export type UploadLicenseMutationBody = LicenseUpload
+    export type UploadLicenseMutationError = Error
+    export type UploadLicenseMutationVariables = {data: LicenseUpload}
+
+    /**
+ * Imza gecersizse 422 `LICENSE_INVALID`. Lisans suresi bitmis olsa da calisir.
+ * @summary Lisans yukle (izin license.manage)
+ */
+export const useUploadLicense = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadLicense>>, TError,UploadLicenseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadLicense>>,
+        TError,
+        UploadLicenseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadLicenseMutationOptions(options), queryClient);
+    }
+
+export const getListAuditUrl = (params?: ListAuditParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/audit?${stringifiedParams}` : `/api/v2/audit`
+}
+
+/**
+ * @summary Denetim kaydi (yeniden eskiye)
+ */
+export const listAudit = async (params?: ListAuditParams, options?: Parameters<typeof apiFetch>[1]): Promise<AuditList> => {
+
+  return apiFetch<AuditList>(getListAuditUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAuditQueryKey = (params?: ListAuditParams,) => {
+    return [
+    `/api/v2/audit`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAuditQueryOptions = <TData = Awaited<ReturnType<typeof listAudit>>, TError = Error>(params?: ListAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAuditQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAudit>>> = ({ signal }) => listAudit(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAuditQueryResult = NonNullable<Awaited<ReturnType<typeof listAudit>>>
+export type ListAuditQueryError = Error
+
+
+/** @summary Denetim kaydi (yeniden eskiye) */
+export function useListAudit<TData = Awaited<ReturnType<typeof listAudit>>, TError = Error>(
+ params: undefined |  ListAuditParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAudit>>,
+          TError,
+          Awaited<ReturnType<typeof listAudit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Denetim kaydi (yeniden eskiye) */
+export function useListAudit<TData = Awaited<ReturnType<typeof listAudit>>, TError = Error>(
+ params?: ListAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAudit>>,
+          TError,
+          Awaited<ReturnType<typeof listAudit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Denetim kaydi (yeniden eskiye) */
+export function useListAudit<TData = Awaited<ReturnType<typeof listAudit>>, TError = Error>(
+ params?: ListAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Denetim kaydi (yeniden eskiye) */
+export function useListAudit<TData = Awaited<ReturnType<typeof listAudit>>, TError = Error>(
+ params?: ListAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAuditQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

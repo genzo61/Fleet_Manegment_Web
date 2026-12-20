@@ -95,7 +95,7 @@ export default function RobotCard({ r, i = 0, task, hold, tags, policy, compact,
       {tags && tags.length > 0 && (
         <small className="text-muted-foreground">{t("robot.camera")}: {tags.map((d) => `${d.id} (${d.range} m)`).join(", ")}</small>
       )}
-      <Can role="operator">
+      <Can perm="fleet.control">
         <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant={r.estop ? "default" : "destructive"} onClick={() => setAsk("estop")}>
             <Icon name={r.estop ? "play" : "stop"} size={16} />{r.estop ? t("robot.release") : t("robot.stop")}

@@ -59,7 +59,7 @@ export default function Orders({ openId }: { openId?: string }) {
         <h1>{t("orders.title")}</h1>
         <span className="text-faint">{t("orders.auto_refresh")}</span>
         <Grow />
-        <Can role="operator">
+        <Can perm="orders.manage">
           <Button variant="primary" disabled={stale} onClick={() => setCreating(true)}><Icon name="plus" />{t("orders.new")}</Button>
         </Can>
       </PageHead>

@@ -41,7 +41,7 @@ function SimControls() {
   if (!state || (!state.has_gnss && state.scenario !== "port")) return null;
   const env = (b: SimCommand) => run(() => simCommand("environment", b), t("common.done")).catch(() => {});
   return (
-    <Can role="operator">
+    <Can perm="fleet.control">
       <Card>
         <CardHeader><CardTitle>{t("overview.sim")}</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
@@ -141,7 +141,7 @@ export default function Overview() {
   const [orderOpen, setOrderOpen] = useState(false);
   const tasks = useMemo(() => Object.fromEntries((state?.tasks || []).map((x) => [x.id, x])), [state?.tasks]);
   const r = (state?.robots || []).find((x) => x.name === robot);
-  const onStation = can("operator") && !stale ? (s: StateStation) => {
+  const onStation = can("orders.manage") && !stale ? (s: StateStation) => {
     if (s.reserved_by) return;
     const next = s.pallet ? { pick: s.name, drop: sel.drop } : { ...sel, drop: s.name };
     setSel(next);
@@ -156,12 +156,14 @@ export default function Overview() {
       <PageHead>
         <h1>{t("nav.overview")}</h1>
         <Grow />
-        <Can role="operator">
+        <Can perm="fleet.control">
           <label className="inline-flex min-h-touch cursor-pointer items-center gap-2.5">
             <Checkbox checked={!!state?.auto} disabled={!state || stale || state.mode !== "manual"}
                       onChange={(e) => run(() => setAuto({ on: e.target.checked }), t("common.done")).catch(() => {})} />
             {t("overview.auto")}
           </label>
+        </Can>
+        <Can perm="orders.manage">
           <Button variant="primary" disabled={stale} onClick={() => setOrderOpen(true)}><Icon name="plus" />{t("orders.new")}</Button>
         </Can>
       </PageHead>

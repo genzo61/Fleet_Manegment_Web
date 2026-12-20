@@ -30,11 +30,12 @@ export default function Login() {
   };
   return (
     <div className="login-bg grid min-h-full place-items-center p-5">
-      <Card className="w-[min(420px,100%)]">
-        <form className="flex flex-col gap-3.5 p-[26px]" onSubmit={submit} aria-labelledby="login-title">
-          <div className="flex items-center gap-3">
-            <span className="brand-mark grid size-[42px] place-items-center rounded-[11px] font-extrabold text-white">MV</span>
-            <div><h1 id="login-title">{t("app.title")}</h1><div className="text-muted-foreground">{t("login.title")}</div></div>
+      <Card className="w-[min(420px,100%)] overflow-hidden shadow-[var(--shadow)]">
+        <div className="hazard-stripes h-2" aria-hidden="true" />
+        <form className="flex flex-col gap-4 p-7" onSubmit={submit} aria-labelledby="login-title">
+          <div className="flex flex-col gap-1">
+            <h1 id="login-title" className="text-[1.9rem]">{t("app.title")}</h1>
+            <div className="text-muted-foreground">{t("login.title")}</div>
           </div>
           <Field>{t("login.user")}
             <Input autoComplete="username" required autoFocus value={form.username}
@@ -45,7 +46,7 @@ export default function Login() {
                    onChange={(e) => setForm({ ...form, password: e.target.value })} />
           </Field>
           {error && <Badge tone="err" role="alert" className="self-start">{t(error)}</Badge>}
-          <Button variant="primary" disabled={busy}>{t("login.submit")}</Button>
+          <Button variant="primary" disabled={busy} className="mt-1 font-semibold">{t("login.submit")}</Button>
           <div className="flex items-center justify-between gap-2">
             <small className="text-faint">{t("login.hint")}</small>
             <Segmented>

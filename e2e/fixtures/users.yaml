@@ -1,4 +1,4 @@
-# Sadece e2e testleri icin (sifreler: ops/e2e-ops-pass, admin/e2e-admin-pass). Uretimde kullanmayin.
+# Sadece e2e testleri icin (sifreler: ops/e2e-ops-pass, admin/e2e-admin-pass). Backend bu dosyayi bos kullanici tablosuna ice aktarir. Uretimde kullanmayin.
 users:
 - name: ops
   role: operator

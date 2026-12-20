@@ -5,7 +5,8 @@
  * ERP/WMS entegrasyonu ve operator paneli icin senkron, kimlik dogrulamali filo API'si.
  *
  * * Butun uclar (`/healthz`, `/auth/login`, `/auth/logout` haric) kimlik ister: `Authorization: Bearer <api-key>`
- *   (ERP) **ya da** panel oturum cerezi `movera_session`. Roller hiyerarsiktir: `erp` < `operator` < `admin`.
+ *   (ERP) **ya da** panel oturum cerezi `movera_session`. Her rolun sabit bir izin kumesi vardir (`GET /auth/me`
+ *   `permissions`); yetkisiz istek 403 `FORBIDDEN`. Roller: `admin`, `operator`, `technician`, `erp`, `viewer`.
  * * Cerezle gelen degistirici isteklerde (GET disi) `X-Requested-With` basligi zorunludur (yoksa 403 `CSRF`).
  *   `Authorization` basligi varsa cerez dikkate alinmaz.
  * * Hata govdesi her zaman `Error` semasindadir; `error.code` makine, `error.message` operator icin Turkcedir.
@@ -32,6 +33,9 @@ export * from './anomalyFinding.ts';
 export * from './anomalyFindingFeature.ts';
 export * from './anomalyFindingReference.ts';
 export * from './anomalyReport.ts';
+export * from './auditEntry.ts';
+export * from './auditEntryDetail.ts';
+export * from './auditList.ts';
 export * from './batteryItem.ts';
 export * from './batteryItemStatus.ts';
 export * from './batteryReport.ts';
@@ -74,8 +78,13 @@ export * from './hotspot.ts';
 export * from './hourCount.ts';
 export * from './insightsKpis.ts';
 export * from './insightsSummary.ts';
+export * from './license.ts';
+export * from './licenseModulesItem.ts';
+export * from './licenseStatus.ts';
+export * from './licenseUpload.ts';
 export * from './listAlarmsParams.ts';
 export * from './listAlarmsState.ts';
+export * from './listAuditParams.ts';
 export * from './listEventsParams.ts';
 export * from './listOrdersParams.ts';
 export * from './listOrdersState.ts';
@@ -120,6 +129,8 @@ export * from './pallet.ts';
 export * from './palletInfo.ts';
 export * from './palletList.ts';
 export * from './palletMovedData.ts';
+export * from './passwordChange.ts';
+export * from './passwordReset.ts';
 export * from './peak.ts';
 export * from './planStatus.ts';
 export * from './planStatusKind.ts';
@@ -139,6 +150,7 @@ export * from './robotAutopilot.ts';
 export * from './robotCountersView.ts';
 export * from './robotGnss.ts';
 export * from './robotList.ts';
+export * from './robotLoadTypesItem.ts';
 export * from './robotMaintenance.ts';
 export * from './robotState.ts';
 export * from './robotUsage.ts';
@@ -151,8 +163,16 @@ export * from './sizingRow.ts';
 export * from './sohPoint.ts';
 export * from './station.ts';
 export * from './stationList.ts';
+export * from './stationLoad.ts';
 export * from './throughputBucket.ts';
 export * from './timeline.ts';
+export * from './user.ts';
+export * from './userCreate.ts';
+export * from './userCreateRole.ts';
+export * from './userList.ts';
+export * from './userRole.ts';
+export * from './userUpdate.ts';
+export * from './userUpdateRole.ts';
 export * from './workOrder.ts';
 export * from './workOrderComplete.ts';
 export * from './workOrderCreate.ts';

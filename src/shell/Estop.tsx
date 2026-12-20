@@ -23,8 +23,8 @@ export function EstopButton() {
   const allStopped = active && stoppedRobots(state).length === (state?.robots || []).length;
   const on = !allStopped;
   return (
-    <Can role="operator">
-      <button className={cn("estop-btn inline-flex min-h-14 items-center gap-2.5 rounded-xl border-[3px] border-[#ff8a8a] px-[22px] font-extrabold tracking-wide text-white hover:brightness-110",
+    <Can perm="fleet.control">
+      <button className={cn("estop-btn mx-1 inline-flex min-h-[52px] items-center gap-2.5 rounded-md px-5 font-cond text-[1.15rem] font-bold tracking-wide text-white hover:brightness-110",
                             allStopped && "active")}
               onClick={() => setAsk(true)} aria-label={on ? t("estop.button") : t("estop.release_all")}>
         <Icon name="stop" size={24} />{on ? t("estop.button") : t("estop.release_all")}
@@ -52,7 +52,7 @@ export function EstopBand() {
     <div className="band-estop flex flex-wrap items-center gap-3 px-[18px] py-2.5 font-semibold" role="alert">
       <Icon name="stop" size={22} />
       <span className="flex-1">{t("estop.band", { robots: stopped.map(robotLabel).join(", ") })}</span>
-      <Can role="operator">
+      <Can perm="fleet.control">
         <Button variant="light" size="sm" onClick={() => setAsk(true)}>{t("estop.release_all")}</Button>
       </Can>
       {ask && (

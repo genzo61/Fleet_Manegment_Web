@@ -3,6 +3,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
+import type { License } from "@/api/generated/model";
 import type { FleetState } from "@/api/live";
 import { AuthProvider, type Role } from "@/app/auth";
 import { I18nProvider, type Lang } from "@/app/i18n";
@@ -10,6 +11,13 @@ import { type Live, LiveProvider } from "@/app/live";
 import { ToastProvider } from "@/components/Toasts";
 
 export const NOW = 1_800_000_000_000;
+
+/** Testlerde lisans istegi atilmasin: demo lisans (butun moduller acik). */
+export const demoLicense = (over: Partial<License> = {}): License => ({
+  status: "demo", message: "", license_id: null, customer: null, site: null, issued: null, expires: null,
+  days_left: null, max_users: 3, max_robots: 2, modules: ["insights", "maintenance", "analytics", "erp"],
+  read_only: false, ...over,
+});
 
 export function liveState(over: Partial<FleetState> = {}): FleetState {
   return {
@@ -30,8 +38,9 @@ export function live(over: Partial<Omit<Live, "state">> & { state?: Partial<Flee
 }
 
 /** Uygulama saglayicilari + bellek gecmisli TanStack Router icinde cizer (Link/useNavigate calisir). */
-export async function renderUi(ui: ReactNode, { role = "operator", liveValue = live(), lang = "tr", path = "/" }: {
-  role?: Role | null; liveValue?: Live; lang?: Lang; path?: string } = {}) {
+export async function renderUi(ui: ReactNode, {
+  role = "operator", liveValue = live(), lang = "tr", path = "/", license = demoLicense(),
+}: { role?: Role | null; liveValue?: Live; lang?: Lang; path?: string; license?: License } = {}) {
   const user = role ? { user: `${role}-user`, role, via: "session" } : null;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   const rootRoute = createRootRoute({ component: () => <>{ui}</> });
@@ -43,7 +52,7 @@ export async function renderUi(ui: ReactNode, { role = "operator", liveValue = l
       <QueryClientProvider client={qc}>
         <I18nProvider initial={lang}>
           <ToastProvider>
-            <AuthProvider initialUser={user}>
+            <AuthProvider initialUser={user} initialLicense={license}>
               <LiveProvider value={liveValue}>
                 <RouterProvider router={router} />
               </LiveProvider>
