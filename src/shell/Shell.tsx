@@ -70,6 +70,9 @@ function UserMenu() {
               <SegmentedItem aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</SegmentedItem>
             </Segmented>
           </div>
+          <Button asChild variant="ghost" className="justify-start" role="menuitem">
+            <Link to="/profile" onClick={() => setOpen(false)}><Icon name="user" />{t("nav.profile")}</Link>
+          </Button>
           <Button variant="ghost" className="justify-start" role="menuitem" onClick={logout}><Icon name="logout" />{t("user.logout")}</Button>
         </div>
       )}

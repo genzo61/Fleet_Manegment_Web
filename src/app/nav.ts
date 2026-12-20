@@ -26,6 +26,9 @@ export const NAV: NavItem[] = [
   { path: "/insights", icon: "insights", key: "nav.insights", group: "intel", module: "insights" },
   { path: "/maintenance", icon: "wrench", key: "nav.maintenance", group: "intel", module: "maintenance" },
   { path: "/integration", icon: "integration", key: "nav.integration", group: "admin", perm: ["integration.manage"] },
+  { path: "/users", icon: "users", key: "nav.users", group: "admin", perm: ["users.manage"] },
+  { path: "/license", icon: "key", key: "nav.license", group: "admin", perm: ["license.manage"] },
+  { path: "/audit", icon: "audit", key: "nav.audit", group: "admin", perm: ["audit.view"] },
 ];
 
 export const allowed = (item: Pick<NavItem, "perm" | "module"> | undefined,

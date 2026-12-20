@@ -1,7 +1,8 @@
 import {
   ArrowLeftRight, Bot, ChartColumn, Check, Circle, CircleAlert, Clock, Cpu, Download, Info, Layers, LayoutGrid, List,
   LogOut, type LucideIcon, Maximize, Minus, Moon, OctagonX, Package, Pause, Play, Plus, RefreshCw, Route, Satellite,
-  Sun, TriangleAlert, User, X, Zap, Globe, Sparkles, Wrench,
+  Sun, TriangleAlert, User, X, Zap, Globe, Sparkles, Wrench, Users, KeyRound, ScrollText, ShieldCheck, ChevronsLeft,
+  ChevronsRight, UserPlus, Lock,
 } from "lucide-react";
 
 // Uygulama ikon adlari -> lucide (shadcn/ui ikon seti)
@@ -11,6 +12,8 @@ const ICONS: Record<string, LucideIcon> = {
   info: Info, warn: TriangleAlert, err: CircleAlert, plus: Plus, minus: Minus, fit: Maximize, user: User, sun: Sun,
   moon: Moon, globe: Globe, logout: LogOut, pallet: Layers, clock: Clock, refresh: RefreshCw, download: Download,
   satellite: Satellite, chip: Cpu, route: Route, insights: Sparkles, wrench: Wrench, list: List,
+  users: Users, key: KeyRound, audit: ScrollText, shield: ShieldCheck, collapse: ChevronsLeft, expand: ChevronsRight,
+  user_plus: UserPlus, lock: Lock,
 };
 
 export type IconName = keyof typeof ICONS;

@@ -9,7 +9,8 @@ import { allowed, NAV, type NavItem } from "@/app/nav";
 import Shell from "@/shell/Shell";
 import Overview from "@/screens/Overview";
 
-export const ROUTES = ["/overview", "/orders", "/alarms", "/robots", "/inventory", "/integration", "/analytics", "/insights", "/maintenance"] as const;
+export const ROUTES = ["/overview", "/orders", "/alarms", "/robots", "/inventory", "/integration", "/analytics", "/insights",
+  "/maintenance", "/users", "/license", "/audit", "/profile"] as const;
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -74,6 +75,10 @@ export const routeTree = rootRoute.addChildren([
   lazyScreen("/analytics", () => import("@/screens/Analytics")),
   lazyScreen("/insights", () => import("@/screens/Insights")),
   lazyScreen("/maintenance", () => import("@/screens/Maintenance")),
+  lazyScreen("/users", () => import("@/screens/Users")),
+  lazyScreen("/license", () => import("@/screens/License")),
+  lazyScreen("/audit", () => import("@/screens/Audit")),
+  lazyScreen("/profile", () => import("@/screens/Profile")),
   fallbackRoute,
 ]);
 
