@@ -110,7 +110,7 @@ export default function Insights() {
         {s?.demo && <Badge tone="info" title={t("ins.demo_hint")}><Icon name="chip" size={14} />{t("ins.demo")}</Badge>}
         <Grow />
         {s && <span className="text-muted-foreground">{t("ins.trained", { time: timeFmt(s.trained_at), ms: num(s.train_ms, lang, 0) })}</span>}
-        <Can role="operator">
+        <Can perm="insights.manage">
           <Button size="sm" disabled={busy} onClick={() => void run(() => retrainModels(), t("ins.retrained"))}>
             <Icon name="refresh" size={16} />{t("ins.retrain")}
           </Button>

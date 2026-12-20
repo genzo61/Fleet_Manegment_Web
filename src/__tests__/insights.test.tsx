@@ -130,7 +130,7 @@ it("bakim ekrani planlar, is emri acma ve tamamlama", async () => {
     if (url.includes("/complete")) return { body: { ...maintenance.work_orders[0], status: "done" } };
     return { body: maintenance };
   });
-  await renderUi(<Maintenance />);
+  await renderUi(<Maintenance />, { role: "technician" });
   expect(await screen.findByText("Batarya sağlığı %66")).toBeInTheDocument();
   expect(screen.getByText("20 sa gecikti")).toBeInTheDocument();
   expect(screen.getByRole("meter", { name: "Robot 1 · Genel muayene" })).toHaveAttribute("aria-valuenow", "100");

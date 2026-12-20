@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { useAuth, type Role } from "@/app/auth";
+import { useAuth } from "@/app/auth";
+import { allowed, NAV } from "@/app/nav";
 import { useI18n } from "@/app/i18n";
 import { useLive } from "@/app/live";
 import { useTheme } from "@/app/theme";
@@ -10,13 +11,6 @@ import { Segmented, SegmentedItem } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import Bands from "./Bands";
 import { EstopButton } from "./Estop";
-
-const NAV: [string, string, string, Role?][] = [
-  ["/overview", "overview", "nav.overview"], ["/orders", "orders", "nav.orders"], ["/alarms", "alarm", "nav.alarms"],
-  ["/robots", "robot", "nav.robots"], ["/inventory", "inventory", "nav.inventory"],
-  ["/integration", "integration", "nav.integration", "admin"], ["/analytics", "analytics", "nav.analytics"],
-  ["/insights", "insights", "nav.insights"], ["/maintenance", "wrench", "nav.maintenance"],
-];
 
 function ConnChip() {
   const { t } = useI18n();
@@ -85,7 +79,7 @@ function UserMenu() {
 
 export default function Shell({ children }: { children?: ReactNode }) {
   const { t } = useI18n();
-  const { can } = useAuth();
+  const { can, hasModule } = useAuth();
   const { state, stale } = useLive();
   const openAlarms = (state?.alarms || []).filter((a) => a.resolved == null).length;
   const site = state?.scenario === "port" ? t("app.port") : t("app.factory");
@@ -96,7 +90,7 @@ export default function Shell({ children }: { children?: ReactNode }) {
         <div className="mb-2 grid h-[52px] place-items-center max-lg:hidden">
           <span className="brand-mark grid size-[34px] place-items-center rounded-[9px] font-extrabold tracking-tighter text-white">MV</span>
         </div>
-        {NAV.filter(([, , , role]) => !role || can(role)).map(([path, icon, key]) => (
+        {NAV.filter((n) => allowed(n, can, hasModule)).map(({ path, icon, key }) => (
           <Link key={path} to={path}
                 className="relative flex min-h-[60px] flex-col items-center gap-[3px] rounded-sm px-1 py-2 text-center text-[0.72rem] text-muted-foreground no-underline hover:bg-surface-2 hover:text-foreground max-lg:min-w-[72px] max-lg:flex-1"
                 activeProps={{ className: "bg-surface-3 !text-foreground before:absolute before:-left-2 before:inset-y-3 before:w-[3px] before:rounded before:bg-primary", "aria-current": "page" }}

@@ -5,7 +5,8 @@
  * ERP/WMS entegrasyonu ve operator paneli icin senkron, kimlik dogrulamali filo API'si.
  *
  * * Butun uclar (`/healthz`, `/auth/login`, `/auth/logout` haric) kimlik ister: `Authorization: Bearer <api-key>`
- *   (ERP) **ya da** panel oturum cerezi `movera_session`. Roller hiyerarsiktir: `erp` < `operator` < `admin`.
+ *   (ERP) **ya da** panel oturum cerezi `movera_session`. Her rolun sabit bir izin kumesi vardir (`GET /auth/me`
+ *   `permissions`); yetkisiz istek 403 `FORBIDDEN`. Roller: `admin`, `operator`, `technician`, `erp`, `viewer`.
  * * Cerezle gelen degistirici isteklerde (GET disi) `X-Requested-With` basligi zorunludur (yoksa 403 `CSRF`).
  *   `Authorization` basligi varsa cerez dikkate alinmaz.
  * * Hata govdesi her zaman `Error` semasindadir; `error.code` makine, `error.message` operator icin Turkcedir.
@@ -35,6 +36,8 @@ export const ErrorBodyCode = {
   STATION_RESERVED: 'STATION_RESERVED',
   PALLET_MISMATCH: 'PALLET_MISMATCH',
   OVERWEIGHT: 'OVERWEIGHT',
+  LOAD_MISMATCH: 'LOAD_MISMATCH',
+  LOAD_TYPE_UNSUPPORTED: 'LOAD_TYPE_UNSUPPORTED',
   DUPLICATE_EXTERNAL_REF: 'DUPLICATE_EXTERNAL_REF',
   IDEMPOTENCY_KEY_REUSED: 'IDEMPOTENCY_KEY_REUSED',
   ORDER_FINISHED: 'ORDER_FINISHED',
@@ -52,4 +55,12 @@ export const ErrorBodyCode = {
   TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS',
   INTERNAL: 'INTERNAL',
   API_UNAVAILABLE: 'API_UNAVAILABLE',
+  USER_EXISTS: 'USER_EXISTS',
+  WEAK_PASSWORD: 'WEAK_PASSWORD',
+  LAST_ADMIN: 'LAST_ADMIN',
+  SELF_CHANGE: 'SELF_CHANGE',
+  LICENSE_LIMIT: 'LICENSE_LIMIT',
+  LICENSE_INVALID: 'LICENSE_INVALID',
+  LICENSE_EXPIRED: 'LICENSE_EXPIRED',
+  MODULE_DISABLED: 'MODULE_DISABLED',
 } as const;

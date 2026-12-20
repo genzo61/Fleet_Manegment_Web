@@ -5,7 +5,8 @@
  * ERP/WMS entegrasyonu ve operator paneli icin senkron, kimlik dogrulamali filo API'si.
  *
  * * Butun uclar (`/healthz`, `/auth/login`, `/auth/logout` haric) kimlik ister: `Authorization: Bearer <api-key>`
- *   (ERP) **ya da** panel oturum cerezi `movera_session`. Roller hiyerarsiktir: `erp` < `operator` < `admin`.
+ *   (ERP) **ya da** panel oturum cerezi `movera_session`. Her rolun sabit bir izin kumesi vardir (`GET /auth/me`
+ *   `permissions`); yetkisiz istek 403 `FORBIDDEN`. Roller: `admin`, `operator`, `technician`, `erp`, `viewer`.
  * * Cerezle gelen degistirici isteklerde (GET disi) `X-Requested-With` basligi zorunludur (yoksa 403 `CSRF`).
  *   `Authorization` basligi varsa cerez dikkate alinmaz.
  * * Hata govdesi her zaman `Error` semasindadir; `error.code` makine, `error.message` operator icin Turkcedir.
@@ -21,7 +22,7 @@
 import * as zod from 'zod';
 
 /**
- * Rol erp+. Dogrulama, istasyon rezervasyonu ve kayit tek kritik bolgede yapilir.
+ * Izin `orders.manage`. Dogrulama, istasyon rezervasyonu ve kayit tek kritik bolgede yapilir.
  *
  * * Ayni `Idempotency-Key` + ayni govde -> saklanan cevap aynen doner (`Idempotent-Replayed: true`).
  * * Ayni `Idempotency-Key` + farkli govde -> 409 `IDEMPOTENCY_KEY_REUSED`.
@@ -271,8 +272,9 @@ export const GetOrderResponse = zod.object({
 
 
 /**
- * Rol erp+. Siradaki siparis hemen `cancelled` olur (200). Calisan siparise robota guvenli iptal
- * gider, durum `cancelling` (202); sonuc `order.cancelled` olayi ile bildirilir. Bitmis siparis 409 `ORDER_FINISHED`.
+ * Izin `orders.manage`. Siradaki siparis hemen `cancelled` olur (200). Calisan siparise
+ * robota guvenli iptal gider, durum `cancelling` (202); sonuc `order.cancelled` olayi ile bildirilir. Bitmis siparis
+ * 409 `ORDER_FINISHED`.
  * @summary Siparisi iptal et
  */
 export const CancelOrderParams = zod.object({
@@ -450,7 +452,8 @@ export const ListRobotsResponse = zod.object({
   "tasks_done": zod.int(),
   "gnss": zod.union([zod.record(zod.string(), zod.unknown()),zod.null()]),
   "autopilot": zod.union([zod.record(zod.string(), zod.unknown()),zod.null()]),
-  "payload_kg": zod.union([zod.number(),zod.null()])
+  "payload_kg": zod.union([zod.number(),zod.null()]),
+  "load_types": zod.array(zod.enum(['pallet', 'stand'])).describe('Tasiyabildigi yuk tipleri: pallet (palet robotu), stand (MOVERA Cart yuk sehpasi)')
 }))
 })
 
@@ -464,6 +467,7 @@ export const ListStationsResponse = zod.object({
   "erp_location": zod.union([zod.string(),zod.null()]),
   "type": zod.string(),
   "zone": zod.union([zod.string(),zod.null()]),
+  "load": zod.enum(['pallet', 'stand']).describe('Istasyondaki yuk tipi; siparisi yalniz bu tipi tasiyan robotlar alir'),
   "x": zod.number(),
   "y": zod.number(),
   "yaw": zod.number(),
@@ -542,9 +546,9 @@ export const GetPalletResponse = zod.object({
 
 
 /**
- * Rol operator+. `station` ya da `location` (ERP kodu) zorunlu. Ilgili `pallet_recovery` alarmi cozulur,
- * `pallet.moved` (reason=manual) yayinlanir. Robot hala yuklu bildiriyorsa 409 `ROBOT_STILL_LOADED`; istasyon doluysa
- * 409 `DROP_OCCUPIED`.
+ * Izin `fleet.control` ya da `inventory.manage`. `station` ya da `location` (ERP kodu) zorunlu.
+ * Ilgili `pallet_recovery` alarmi cozulur, `pallet.moved` (reason=manual) yayinlanir. Robot hala yuklu bildiriyorsa
+ * 409 `ROBOT_STILL_LOADED`; istasyon doluysa 409 `DROP_OCCUPIED`.
  * @summary Paleti elle yeniden konumlandir (kurtarma)
  */
 export const RelocatePalletParams = zod.object({
@@ -754,7 +758,7 @@ export const ResolveAlarmResponse = zod.object({
 
 
 /**
- * Rol operator+. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
+ * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
  * @summary Acil durdurma (robot bazli ya da tum filo)
  */
 export const setEstopBodyRobotDefault = `all`;
@@ -785,7 +789,7 @@ export const SetDispatchResponse = zod.object({
 
 
 /**
- * @summary Calisma modu (manual | auto | erp), rol admin
+ * @summary Calisma modu (manual | auto | erp), izin fleet.mode
  */
 export const SetModeBody = zod.object({
   "mode": zod.enum(['manual', 'auto', 'erp'])
@@ -1485,7 +1489,8 @@ export const LoginBody = zod.object({
 
 export const LoginResponse = zod.object({
   "user": zod.string(),
-  "role": zod.enum(['erp', 'operator', 'admin']),
+  "role": zod.enum(['admin', 'operator', 'technician', 'erp', 'viewer']),
+  "permissions": zod.array(zod.string()).describe('Rolun izinleri (ornek: fleet.view, fleet.control)'),
   "expires": zod.number().describe('Oturum bitisi (Unix saniye)')
 })
 
@@ -1505,8 +1510,244 @@ export const LogoutResponse = zod.object({
 /**
  * @summary Gecerli kullanici (oturum ya da API anahtari)
  */
+export const getMeResponseDisplayNameDefault = ``;
+export const getMeResponseMustChangePasswordDefault = false;
+
 export const GetMeResponse = zod.object({
   "user": zod.string(),
-  "role": zod.enum(['erp', 'operator', 'admin']),
-  "via": zod.enum(['session', 'key'])
+  "role": zod.enum(['admin', 'operator', 'technician', 'erp', 'viewer']),
+  "permissions": zod.array(zod.string()).describe('Rolun izinleri'),
+  "via": zod.enum(['session', 'key']),
+  "display_name": zod.string().default(getMeResponseDisplayNameDefault),
+  "must_change_password": zod.boolean().default(getMeResponseMustChangePasswordDefault)
+})
+
+
+/**
+ * @summary Panel kullanicilari (izin users.manage)
+ */
+export const ListUsersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "username": zod.string(),
+  "display_name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['admin', 'operator', 'technician', 'erp', 'viewer']),
+  "active": zod.boolean(),
+  "must_change_password": zod.boolean(),
+  "created_at": zod.number(),
+  "last_login_at": zod.union([zod.number(),zod.null()])
+})),
+  "max_users": zod.int().describe('Lisansin izin verdigi aktif kullanici sayisi'),
+  "active_users": zod.int()
+})
+
+
+/**
+ * Lisanstaki `max_users` dolduysa 409 `LICENSE_LIMIT`.
+ * @summary Kullanici ekle
+ */
+export const createUserBodyUsernameMin = 3;
+export const createUserBodyUsernameMax = 32;
+
+
+export const createUserBodyUsernameRegExp = new RegExp('^[a-z0-9][a-z0-9._-]{2,31}$');
+export const createUserBodyPasswordMin = 10;
+export const createUserBodyPasswordMax = 256;
+
+export const createUserBodyDisplayNameDefault = ``;
+export const createUserBodyDisplayNameMax = 128;
+
+export const createUserBodyEmailDefault = ``;
+export const createUserBodyEmailMax = 254;
+
+export const createUserBodyMustChangePasswordDefault = true;
+
+export const CreateUserBody = zod.object({
+  "username": zod.string().min(createUserBodyUsernameMin).max(createUserBodyUsernameMax).regex(createUserBodyUsernameRegExp),
+  "role": zod.enum(['admin', 'operator', 'technician', 'erp', 'viewer']),
+  "password": zod.string().min(createUserBodyPasswordMin).max(createUserBodyPasswordMax),
+  "display_name": zod.string().max(createUserBodyDisplayNameMax).default(createUserBodyDisplayNameDefault),
+  "email": zod.string().max(createUserBodyEmailMax).default(createUserBodyEmailDefault),
+  "must_change_password": zod.boolean().default(createUserBodyMustChangePasswordDefault).describe('Ilk giriste parolasini degistirsin')
+})
+
+export const CreateUserResponse = zod.object({
+  "id": zod.int(),
+  "username": zod.string(),
+  "display_name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['admin', 'operator', 'technician', 'erp', 'viewer']),
+  "active": zod.boolean(),
+  "must_change_password": zod.boolean(),
+  "created_at": zod.number(),
+  "last_login_at": zod.union([zod.number(),zod.null()])
+})
+
+
+/**
+ * Kendi rolunu dusuremez / kendini pasiflestiremez (409 `SELF_CHANGE`); son aktif admin korunur (409 `LAST_ADMIN`). Rol ya da aktiflik degisirse kullanicinin oturumlari kapanir.
+ * @summary Kullaniciyi guncelle (rol, ad, e-posta, aktiflik)
+ */
+export const UpdateUserParams = zod.object({
+  "id": zod.int()
+})
+
+export const updateUserBodyRoleDefault = null;
+export const updateUserBodyDisplayNameOneMax = 128;
+
+export const updateUserBodyDisplayNameDefault = null;
+export const updateUserBodyEmailOneMax = 254;
+
+export const updateUserBodyEmailDefault = null;
+export const updateUserBodyActiveDefault = null;
+
+export const UpdateUserBody = zod.object({
+  "role": zod.union([zod.enum(['admin', 'operator', 'technician', 'erp', 'viewer']),zod.null()]).default(updateUserBodyRoleDefault),
+  "display_name": zod.union([zod.string().max(updateUserBodyDisplayNameOneMax),zod.null()]).default(updateUserBodyDisplayNameDefault),
+  "email": zod.union([zod.string().max(updateUserBodyEmailOneMax),zod.null()]).default(updateUserBodyEmailDefault),
+  "active": zod.union([zod.boolean(),zod.null()]).default(updateUserBodyActiveDefault)
+})
+
+export const UpdateUserResponse = zod.object({
+  "id": zod.int(),
+  "username": zod.string(),
+  "display_name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['admin', 'operator', 'technician', 'erp', 'viewer']),
+  "active": zod.boolean(),
+  "must_change_password": zod.boolean(),
+  "created_at": zod.number(),
+  "last_login_at": zod.union([zod.number(),zod.null()])
+})
+
+
+/**
+ * @summary Kullanicinin parolasini sifirla
+ */
+export const ResetPasswordParams = zod.object({
+  "id": zod.int()
+})
+
+export const resetPasswordBodyPasswordMin = 10;
+export const resetPasswordBodyPasswordMax = 256;
+
+export const resetPasswordBodyMustChangePasswordDefault = true;
+
+export const ResetPasswordBody = zod.object({
+  "password": zod.string().min(resetPasswordBodyPasswordMin).max(resetPasswordBodyPasswordMax),
+  "must_change_password": zod.boolean().default(resetPasswordBodyMustChangePasswordDefault)
+})
+
+export const ResetPasswordResponse = zod.object({
+  "id": zod.int(),
+  "username": zod.string(),
+  "display_name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['admin', 'operator', 'technician', 'erp', 'viewer']),
+  "active": zod.boolean(),
+  "must_change_password": zod.boolean(),
+  "created_at": zod.number(),
+  "last_login_at": zod.union([zod.number(),zod.null()])
+})
+
+
+/**
+ * Basarida butun oturumlarin kapanir, bu istege yeni oturum cerezi doner.
+ * @summary Kendi parolani degistir (yalniz panel oturumu)
+ */
+export const changePasswordBodyNewPasswordMin = 10;
+export const changePasswordBodyNewPasswordMax = 256;
+
+
+
+export const ChangePasswordBody = zod.object({
+  "old_password": zod.string(),
+  "new_password": zod.string().min(changePasswordBodyNewPasswordMin).max(changePasswordBodyNewPasswordMax)
+})
+
+export const ChangePasswordResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Urun lisansi durumu
+ */
+export const GetLicenseResponse = zod.object({
+  "status": zod.enum(['valid', 'grace', 'expired', 'demo', 'invalid']),
+  "message": zod.string(),
+  "license_id": zod.union([zod.string(),zod.null()]),
+  "customer": zod.union([zod.string(),zod.null()]),
+  "site": zod.union([zod.string(),zod.null()]),
+  "issued": zod.union([zod.string(),zod.null()]),
+  "expires": zod.union([zod.string(),zod.null()]),
+  "days_left": zod.union([zod.int(),zod.null()]),
+  "max_users": zod.int(),
+  "max_robots": zod.int(),
+  "modules": zod.array(zod.enum(['insights', 'maintenance', 'analytics', 'erp'])),
+  "read_only": zod.boolean().describe('Suresi ve toleransi bitti: degistiren istekler 402 (e-stop haric)')
+})
+
+
+/**
+ * Imza gecersizse 422 `LICENSE_INVALID`. Lisans suresi bitmis olsa da calisir.
+ * @summary Lisans yukle (izin license.manage)
+ */
+export const uploadLicenseBodyTextMin = 10;
+export const uploadLicenseBodyTextMax = 8192;
+
+
+
+export const UploadLicenseBody = zod.object({
+  "text": zod.string().min(uploadLicenseBodyTextMin).max(uploadLicenseBodyTextMax).describe('gen_license.py ciktisi')
+})
+
+export const UploadLicenseResponse = zod.object({
+  "status": zod.enum(['valid', 'grace', 'expired', 'demo', 'invalid']),
+  "message": zod.string(),
+  "license_id": zod.union([zod.string(),zod.null()]),
+  "customer": zod.union([zod.string(),zod.null()]),
+  "site": zod.union([zod.string(),zod.null()]),
+  "issued": zod.union([zod.string(),zod.null()]),
+  "expires": zod.union([zod.string(),zod.null()]),
+  "days_left": zod.union([zod.int(),zod.null()]),
+  "max_users": zod.int(),
+  "max_robots": zod.int(),
+  "modules": zod.array(zod.enum(['insights', 'maintenance', 'analytics', 'erp'])),
+  "read_only": zod.boolean().describe('Suresi ve toleransi bitti: degistiren istekler 402 (e-stop haric)')
+})
+
+
+/**
+ * @summary Denetim kaydi (yeniden eskiye)
+ */
+export const listAuditQueryLimitDefault = 100;
+export const listAuditQueryLimitMin = 1;
+export const listAuditQueryLimitMax = 500;
+
+export const listAuditQueryBeforeOneMin = 1;
+
+export const listAuditQueryActionOneMax = 64;
+
+
+
+export const ListAuditQueryParams = zod.object({
+  "limit": zod.int().min(listAuditQueryLimitMin).max(listAuditQueryLimitMax).default(listAuditQueryLimitDefault),
+  "before": zod.union([zod.int().min(listAuditQueryBeforeOneMin),zod.null()]).optional(),
+  "action": zod.union([zod.string().max(listAuditQueryActionOneMax),zod.null()]).optional()
+})
+
+export const ListAuditResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "at": zod.number(),
+  "actor": zod.string(),
+  "role": zod.string(),
+  "action": zod.string(),
+  "target": zod.string(),
+  "detail": zod.record(zod.string(), zod.unknown()),
+  "ip": zod.string()
+})),
+  "next": zod.union([zod.int(),zod.null()]).describe('Sonraki sayfa icin `before`')
 })

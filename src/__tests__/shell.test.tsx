@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import Shell from "@/shell/Shell";
-import { call, live, mockFetch, NOW, renderUi } from "@/test/helpers";
+import { userCan } from "@/app/auth";
+import { call, demoLicense, live, mockFetch, NOW, renderUi } from "@/test/helpers";
 
 describe("GENEL ACIL STOP", () => {
   it("onay ister, varsayilan odak Vazgec, onaylaninca API cagrilir", async () => {
@@ -58,6 +59,31 @@ describe("rol bazli gorunum", () => {
     unmount();
     await renderUi(<Shell />, { role: "admin" });
     expect(screen.getByRole("link", { name: /Entegrasyon/ })).toBeInTheDocument();
+  });
+
+  it("izleyici (viewer) ve teknisyen filo kontrolu gormez", async () => {
+    const { unmount } = await renderUi(<Shell />, { role: "viewer" });
+    expect(screen.queryByRole("button", { name: "ACİL DURDUR" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Genel bakış/ })).toBeInTheDocument();
+    unmount();
+    await renderUi(<Shell />, { role: "technician" });
+    expect(screen.queryByRole("button", { name: "ACİL DURDUR" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Bakım/ })).toBeInTheDocument();
+  });
+
+  it("lisansta kapali modul menude gorunmez", async () => {
+    await renderUi(<Shell />, { role: "admin", license: demoLicense({ status: "valid", modules: ["analytics"] }) });
+    expect(screen.getByRole("link", { name: /Analitik/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Öngörüler/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Bakım/ })).toBeNull();
+  });
+
+  it("sunucunun izin listesi rolden onceliklidir", () => {
+    expect(userCan({ user: "a", role: "erp" }, "orders.manage")).toBe(true);
+    expect(userCan({ user: "a", role: "erp" }, "fleet.control")).toBe(false);
+    expect(userCan({ user: "a", role: "erp", permissions: ["fleet.control"] }, "fleet.control")).toBe(true);
+    expect(userCan({ user: "a", role: "viewer" }, "alarms.resolve", "fleet.view")).toBe(true);
+    expect(userCan(null, "fleet.view")).toBe(false);
   });
 
   it("aktif ekran menude isaretlenir", async () => {

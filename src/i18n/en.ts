@@ -31,7 +31,7 @@ export default {
   "paused.pause": "Pause dispatch",
 
   "user.logout": "Sign out", "user.theme": "Theme", "user.dark": "Dark", "user.light": "Light", "user.language": "Language",
-  "role.erp": "ERP", "role.operator": "Operator", "role.admin": "Admin",
+  "role.erp": "ERP", "role.operator": "Operator", "role.admin": "Admin", "role.technician": "Maintenance technician", "role.viewer": "Viewer",
 
   "login.title": "Operator sign-in", "login.user": "Username", "login.password": "Password", "login.submit": "Sign in",
   "login.failed": "Wrong username or password.", "login.locked": "Too many attempts. Try again in 1 minute.",

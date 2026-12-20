@@ -60,7 +60,7 @@ export default function OrderDetail({ id, onClose, onChanged }: { id: string; on
             <Badge tone="info">{t(`src.${order.source}`)}</Badge>
             <span className="flex-1" />
             {OPEN.includes(order.state) && order.state !== "cancelling" && (
-              <Can role="erp">
+              <Can perm="orders.manage">
                 <Button size="sm" variant="destructive" onClick={() => setAsk(true)}><Icon name="x" size={16} />{t("orders.cancel")}</Button>
               </Can>
             )}

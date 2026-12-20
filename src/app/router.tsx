@@ -1,8 +1,11 @@
 // TanStack Router (hash gecmisi: panel statik sunulur, eski #/orders/T12 baglantilari calismaya devam eder).
 import {
-  createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect,
+  createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, Outlet, redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
+import type { ComponentType } from "react";
+import { useAuth } from "@/app/auth";
+import { allowed, NAV, type NavItem } from "@/app/nav";
 import Shell from "@/shell/Shell";
 import Overview from "@/screens/Overview";
 
@@ -43,8 +46,21 @@ const orderRoute = createRoute({
   path: "/orders/$id",
   component: lazyRouteComponent(() => import("@/screens/Orders"), "OrdersWithDetail"),
 });
+/** Yetkisi ya da lisans modulu olmayan kullanici adres cubuguyla da ekrana giremez: genel bakisa doner. */
+export function guarded(rule: Pick<NavItem, "perm" | "module"> | undefined, Screen: ComponentType) {
+  return function Guarded() {
+    const { user, can, hasModule } = useAuth();
+    if (user && !allowed(rule, can, hasModule)) return <Navigate to="/overview" replace />;
+    return <Screen />;
+  };
+}
+
 const lazyScreen = (path: (typeof ROUTES)[number], load: () => Promise<{ default: () => React.ReactNode }>) =>
-  createRoute({ getParentRoute: () => rootRoute, path, component: lazyRouteComponent(load) });
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    component: guarded(NAV.find((n) => n.path === path), lazyRouteComponent(load)),
+  });
 
 export const routeTree = rootRoute.addChildren([
   indexRoute,

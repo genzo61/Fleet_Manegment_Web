@@ -47,14 +47,16 @@ function AlarmItem({ a, onResolve, onRecover, resolved }: { a: StateAlarm; onRes
         {resolved && <div className="text-faint">{a.resolution} · {t("alarms.by", { who: a.by || "—", when: fmtDateTime(resolvedAt, lang) })}</div>}
       </div>
       {!resolved && (
-        <Can role="operator">
-          <div className="flex flex-wrap items-center gap-2">
-            {RECOVERABLE.includes(a.kind || "") && a.pallet_id && (
+        <div className="flex flex-wrap items-center gap-2">
+          {RECOVERABLE.includes(a.kind || "") && a.pallet_id && (
+            <Can perm="fleet.control">
               <Button size="sm" variant="primary" onClick={() => onRecover?.(a)}><Icon name="pallet" size={16} />{t("alarms.recover")}</Button>
-            )}
+            </Can>
+          )}
+          <Can perm="alarms.resolve">
             <Button size="sm" onClick={() => onResolve?.(a)}><Icon name="check" size={16} />{t("alarms.resolve")}</Button>
-          </div>
-        </Can>
+          </Can>
+        </div>
       )}
     </div>
   );
@@ -72,7 +74,7 @@ export default function Alarms() {
   const history = useQuery({
     queryKey: getListAlarmsQueryKey({ state: "resolved" }),
     queryFn: ({ signal }) => listAlarms({ state: "resolved" }, { signal }),
-    enabled: tab === "resolved" && can("operator"),
+    enabled: tab === "resolved" && can("alarms.view"),
     select: (r) => [...r.items].reverse() as StateAlarm[],
   });
   const codes = useQuery({
@@ -92,7 +94,7 @@ export default function Alarms() {
       <Segmented role="tablist">
         <SegmentedItem role="tab" aria-selected={tab === "open"} aria-pressed={tab === "open"} onClick={() => setTab("open")}>
           {t("alarms.open")} ({open.length})</SegmentedItem>
-        {can("operator") && (
+        {can("alarms.view") && (
           <SegmentedItem role="tab" aria-selected={tab === "resolved"} aria-pressed={tab === "resolved"}
                          onClick={() => setTab("resolved")}>{t("alarms.resolved")}</SegmentedItem>
         )}

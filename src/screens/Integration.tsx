@@ -137,7 +137,7 @@ function IntegrationBody() {
 export default function Integration() {
   const { t } = useI18n();
   return (
-    <Can role="admin" fallback={<Empty>{t("err.FORBIDDEN")}</Empty>}>
+    <Can perm="integration.manage" fallback={<Empty>{t("err.FORBIDDEN")}</Empty>}>
       <IntegrationBody />
     </Can>
   );

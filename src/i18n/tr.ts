@@ -31,7 +31,7 @@ export default {
   "paused.pause": "Atamayı duraklat",
 
   "user.logout": "Çıkış yap", "user.theme": "Tema", "user.dark": "Koyu", "user.light": "Açık", "user.language": "Dil",
-  "role.erp": "ERP", "role.operator": "Operatör", "role.admin": "Yönetici",
+  "role.erp": "ERP", "role.operator": "Operatör", "role.admin": "Yönetici", "role.technician": "Bakım teknisyeni", "role.viewer": "İzleyici",
 
   "login.title": "Operatör girişi", "login.user": "Kullanıcı adı", "login.password": "Parola", "login.submit": "Giriş yap",
   "login.failed": "Kullanıcı adı ya da parola hatalı.", "login.locked": "Çok fazla deneme. 1 dakika sonra tekrar deneyin.",

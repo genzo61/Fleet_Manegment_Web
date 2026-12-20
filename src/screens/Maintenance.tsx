@@ -71,7 +71,7 @@ export default function Maintenance() {
         <h1>{t("mt.page")}</h1>
         {data.demo && <Badge tone="info"><Icon name="chip" size={14} />{t("ins.demo")}</Badge>}
         <Grow />
-        <Can role="operator">
+        <Can perm="maintenance.manage">
           <Button size="sm" variant={adding ? "default" : "primary"} onClick={() => setAdding(!adding)}>
             <Icon name={adding ? "x" : "plus"} size={16} />{adding ? t("common.cancel") : t("mt.new")}
           </Button>
@@ -137,7 +137,7 @@ export default function Maintenance() {
                   <Td className="num">{fmtDate(w.created_at, lang)}<Sub>{w.created_by ?? ""}</Sub></Td>
                   <Td>
                     {w.status === "open" ? (
-                      <Can role="operator">
+                      <Can perm="maintenance.manage">
                         <Button size="sm" disabled={busy} onClick={() => void run(() => completeWorkOrder(w.id, {}), t("mt.completed", { id: w.id }))}>
                           <Icon name="check" size={16} />{t("mt.complete")}
                         </Button>

@@ -22,7 +22,7 @@ export function PausedBand() {
     <div className={`${band} border-b border-warn bg-[color-mix(in_srgb,var(--warn)_22%,var(--surface))]`} role="status">
       <Icon name="pause" size={22} />
       <span className="flex-1">{t(reason)}</span>
-      <Can role="operator">
+      <Can perm="fleet.control">
         <Button variant="warn" size="sm" disabled={stale} onClick={() => setAsk(true)}>
           <Icon name="play" size={16} />{t("paused.start")}
         </Button>
