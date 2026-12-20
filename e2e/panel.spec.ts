@@ -83,3 +83,31 @@ test("entegrasyon ekrani sadece admin icin", async ({ page }) => {
   await expect(page).toHaveURL(/#\/integration$/);
   await expect(page.getByRole("heading", { level: 1, name: "Entegrasyon" })).toBeVisible();
 });
+
+test("admin panelden ERP kullanicisi ekler; ERP kullanicisi filo kontrolunu gormez", async ({ page }) => {
+  const errors = trackErrors(page);
+  await login(page, "admin", "e2e-admin-pass");
+  await page.getByRole("navigation").getByRole("link", { name: "Kullanıcılar" }).click();
+  await expect(page).toHaveURL(/#\/users$/);
+  await page.getByRole("button", { name: "Kullanıcı ekle" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel(/Kullanıcı adı/).fill("e2e.erp");
+  await dlg.locator("select").selectOption("erp");
+  await dlg.locator("input.font-mono").fill("e2e-erp-parola");
+  await dlg.getByRole("button", { name: "Kullanıcı ekle" }).click();
+  await expect(page.getByText("@e2e.erp")).toBeVisible();
+
+  await page.getByRole("button", { name: /admin/ }).click();
+  await page.getByRole("menuitem", { name: "Çıkış yap" }).click();
+  await login(page, "e2e.erp", "e2e-erp-parola");
+  const nav = page.getByRole("navigation");
+  await expect(nav.getByRole("link", { name: "Siparişler" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Kullanıcılar" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "ACİL DURDUR" })).toHaveCount(0);
+  // ilk giriste parola degistirme hatirlatmasi
+  await expect(page.getByText("Yönetici parolanızı sıfırladı")).toBeVisible();
+  // adres cubuguyla da giremez
+  await page.goto("/#/users");
+  await expect(page).toHaveURL(/#\/overview$/);
+  expect(errors).toEqual([]);
+});
