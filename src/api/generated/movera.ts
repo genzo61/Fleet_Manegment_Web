@@ -88,6 +88,8 @@ import type {
   PasswordChange,
   PasswordReset,
   Relocate,
+  RestartRequest,
+  RestartState,
   RetrainResult,
   RobotList,
   SimCommand,
@@ -1422,7 +1424,7 @@ export const getSetEstopUrl = () => {
 }
 
 /**
- * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
+ * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz. `on: false` hareketi BASLATMAZ: robot `restart_required` olur ve `POST /restart` bekler.
  * @summary Acil durdurma (robot bazli ya da tum filo)
  */
 export const setEstop = async (estopRequest: EstopRequest, options?: Parameters<typeof apiFetch>[1]): Promise<EstopState> => {
@@ -1475,7 +1477,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetEstopMutationVariables = {data: EstopRequest}
 
     /**
- * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
+ * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz. `on: false` hareketi BASLATMAZ: robot `restart_required` olur ve `POST /restart` bekler.
  * @summary Acil durdurma (robot bazli ya da tum filo)
  */
 export const useSetEstop = <TError = Error,
@@ -1487,6 +1489,82 @@ export const useSetEstop = <TError = Error,
         TContext
       > => {
       return useMutation(getSetEstopMutationOptions(options), queryClient);
+    }
+
+export const getAuthorizeRestartUrl = () => {
+
+
+
+
+  return `/api/v2/restart`
+}
+
+/**
+ * Izin `fleet.control`. Acil durdurma suruyorsa 409 ESTOP_ACTIVE, robot bagli degilse 409 ROBOT_OFFLINE. Izin saklanmaz; robot yarim kalan gorevine bu izinden sonra devam eder.
+ * @summary Acil durdurma kaldirildiktan sonra yeniden baslatma izni
+ */
+export const authorizeRestart = async (restartRequest: RestartRequest, options?: Parameters<typeof apiFetch>[1]): Promise<RestartState> => {
+
+  return apiFetch<RestartState>(getAuthorizeRestartUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(restartRequest)
+  }
+);}
+
+
+
+
+
+export const getAuthorizeRestartMutationKey = () => ['authorizeRestart'] as const;
+
+export const getAuthorizeRestartMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authorizeRestart>>, TError,AuthorizeRestartMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authorizeRestart>>, TError,AuthorizeRestartMutationVariables, TContext> => {
+
+const mutationKey = getAuthorizeRestartMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authorizeRestart>>, AuthorizeRestartMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authorizeRestart(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthorizeRestartMutationResult = NonNullable<Awaited<ReturnType<typeof authorizeRestart>>>
+    export type AuthorizeRestartMutationBody = RestartRequest
+    export type AuthorizeRestartMutationError = Error
+    export type AuthorizeRestartMutationVariables = {data: RestartRequest}
+
+    /**
+ * Izin `fleet.control`. Acil durdurma suruyorsa 409 ESTOP_ACTIVE, robot bagli degilse 409 ROBOT_OFFLINE. Izin saklanmaz; robot yarim kalan gorevine bu izinden sonra devam eder.
+ * @summary Acil durdurma kaldirildiktan sonra yeniden baslatma izni
+ */
+export const useAuthorizeRestart = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authorizeRestart>>, TError,AuthorizeRestartMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authorizeRestart>>,
+        TError,
+        AuthorizeRestartMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthorizeRestartMutationOptions(options), queryClient);
     }
 
 export const getSetDispatchUrl = () => {

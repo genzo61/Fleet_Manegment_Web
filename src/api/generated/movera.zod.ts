@@ -128,7 +128,7 @@ export const CreateOrderResponse = zod.object({
 }),
   "since": zod.union([zod.string(),zod.null()]).describe('ISO 8601 UTC')
 }),zod.null()]),
-  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN']),zod.null()]),
+  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN', 'BATTERY_CRITICAL', 'ENERGY_INSUFFICIENT', 'CHARGE_TARGET_UNAUTHORIZED', 'DOCK_FAILED', 'CHARGE_NOT_CONFIRMED']),zod.null()]),
   "message": zod.string(),
   "metadata": zod.record(zod.string(), zod.unknown()),
   "created": zod.union([zod.string(),zod.null()]),
@@ -199,7 +199,7 @@ export const ListOrdersResponse = zod.object({
 }),
   "since": zod.union([zod.string(),zod.null()]).describe('ISO 8601 UTC')
 }),zod.null()]),
-  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN']),zod.null()]),
+  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN', 'BATTERY_CRITICAL', 'ENERGY_INSUFFICIENT', 'CHARGE_TARGET_UNAUTHORIZED', 'DOCK_FAILED', 'CHARGE_NOT_CONFIRMED']),zod.null()]),
   "message": zod.string(),
   "metadata": zod.record(zod.string(), zod.unknown()),
   "created": zod.union([zod.string(),zod.null()]),
@@ -262,7 +262,7 @@ export const GetOrderResponse = zod.object({
 }),
   "since": zod.union([zod.string(),zod.null()]).describe('ISO 8601 UTC')
 }),zod.null()]),
-  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN']),zod.null()]),
+  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN', 'BATTERY_CRITICAL', 'ENERGY_INSUFFICIENT', 'CHARGE_TARGET_UNAUTHORIZED', 'DOCK_FAILED', 'CHARGE_NOT_CONFIRMED']),zod.null()]),
   "message": zod.string(),
   "metadata": zod.record(zod.string(), zod.unknown()),
   "created": zod.union([zod.string(),zod.null()]),
@@ -326,7 +326,7 @@ export const CancelOrderResponse = zod.object({
 }),
   "since": zod.union([zod.string(),zod.null()]).describe('ISO 8601 UTC')
 }),zod.null()]),
-  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN']),zod.null()]),
+  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN', 'BATTERY_CRITICAL', 'ENERGY_INSUFFICIENT', 'CHARGE_TARGET_UNAUTHORIZED', 'DOCK_FAILED', 'CHARGE_NOT_CONFIRMED']),zod.null()]),
   "message": zod.string(),
   "metadata": zod.record(zod.string(), zod.unknown()),
   "created": zod.union([zod.string(),zod.null()]),
@@ -396,7 +396,7 @@ export const OrderTimelineResponse = zod.object({
   "robot": zod.union([zod.string(),zod.null()]),
   "erp_location": zod.union([zod.string(),zod.null()])
 }),zod.null()]).optional(),
-  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN']),zod.null()]).optional(),
+  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN', 'BATTERY_CRITICAL', 'ENERGY_INSUFFICIENT', 'CHARGE_TARGET_UNAUTHORIZED', 'DOCK_FAILED', 'CHARGE_NOT_CONFIRMED']),zod.null()]).optional(),
   "message": zod.union([zod.string(),zod.null()]).optional()
 }),zod.looseObject({
   "pallet": zod.object({
@@ -434,6 +434,9 @@ export const OrderTimelineResponse = zod.object({
 /**
  * @summary Robot durumlari
  */
+export const listRobotsResponseItemsItemRestartRequiredDefault = false;
+export const listRobotsResponseItemsItemChargeLockDefault = false;
+
 export const ListRobotsResponse = zod.object({
   "items": zod.array(zod.object({
   "name": zod.string(),
@@ -453,7 +456,23 @@ export const ListRobotsResponse = zod.object({
   "gnss": zod.union([zod.record(zod.string(), zod.unknown()),zod.null()]),
   "autopilot": zod.union([zod.record(zod.string(), zod.unknown()),zod.null()]),
   "payload_kg": zod.union([zod.number(),zod.null()]),
-  "load_types": zod.array(zod.enum(['pallet', 'stand'])).describe('Tasiyabildigi yuk tipleri: pallet (palet robotu), stand (MOVERA Cart yuk sehpasi)')
+  "load_types": zod.array(zod.enum(['pallet', 'stand'])).describe('Tasiyabildigi yuk tipleri: pallet (palet robotu), stand (MOVERA Cart yuk sehpasi)'),
+  "restart_required": zod.boolean().default(listRobotsResponseItemsItemRestartRequiredDefault).describe('Acil durdurma kalkti; hareket icin POST /restart ile izin gerekli'),
+  "charge_lock": zod.boolean().default(listRobotsResponseItemsItemChargeLockDefault).describe('Kritik pil: robot sarj olana kadar tasima almaz'),
+  "charge": zod.union([zod.object({
+  "docked": zod.boolean().describe('Sarj noktasina temas toleransi icinde hizalandi (kestirilen poza gore)'),
+  "contact": zod.boolean().describe('Sarj temasi var'),
+  "charging": zod.boolean().describe('Sarj akimi var'),
+  "source": zod.enum(['simulated', 'hardware']).describe('contact / charging tahmin mi, olcum mu'),
+  "fault": zod.union([zod.string(),zod.null()])
+}),zod.null()]).optional().describe('Eski ajanlarda yok (null)'),
+  "profile": zod.union([zod.string(),zod.null()]).optional(),
+  "dims": zod.union([zod.object({
+  "robot_length": zod.number(),
+  "robot_width": zod.number(),
+  "load_length": zod.number(),
+  "load_width": zod.number()
+}).describe('Robot modelinden gelen olculer (m); govde ve tasinan yuk ayri.'),zod.null()]).optional().describe('Robot bazli olculer (karma filo)')
 }))
 })
 
@@ -663,7 +682,7 @@ export const ListEventsResponse = zod.object({
   "robot": zod.union([zod.string(),zod.null()]),
   "erp_location": zod.union([zod.string(),zod.null()])
 }),zod.null()]).optional(),
-  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN']),zod.null()]).optional(),
+  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN', 'BATTERY_CRITICAL', 'ENERGY_INSUFFICIENT', 'CHARGE_TARGET_UNAUTHORIZED', 'DOCK_FAILED', 'CHARGE_NOT_CONFIRMED']),zod.null()]).optional(),
   "message": zod.union([zod.string(),zod.null()]).optional()
 }),zod.looseObject({
   "pallet": zod.object({
@@ -758,7 +777,7 @@ export const ResolveAlarmResponse = zod.object({
 
 
 /**
- * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz.
+ * Izin `fleet.control`. Durum kalicidir; yeniden baslatma e-stop'u kaldirmaz. `on: false` hareketi BASLATMAZ: robot `restart_required` olur ve `POST /restart` bekler.
  * @summary Acil durdurma (robot bazli ya da tum filo)
  */
 export const setEstopBodyRobotDefault = `all`;
@@ -770,6 +789,20 @@ export const SetEstopBody = zod.object({
 
 export const SetEstopResponse = zod.object({
   "estop": zod.record(zod.string(), zod.boolean())
+})
+
+
+/**
+ * Izin `fleet.control`. Acil durdurma suruyorsa 409 ESTOP_ACTIVE, robot bagli degilse 409 ROBOT_OFFLINE. Izin saklanmaz; robot yarim kalan gorevine bu izinden sonra devam eder.
+ * @summary Acil durdurma kaldirildiktan sonra yeniden baslatma izni
+ */
+export const AuthorizeRestartBody = zod.object({
+  "robot": zod.string().describe('Robot adi ya da `all` (acil durdurmasi suren / bagli olmayan robotlar atlanir)')
+})
+
+export const AuthorizeRestartResponse = zod.object({
+  "authorized": zod.array(zod.string()).describe('Bu istekle izin gonderilen robotlar'),
+  "restart_required": zod.record(zod.string(), zod.boolean()).describe('Kilit robot izni onaylayinca kalkar (genelde < 1 s); 5 s icinde onay gelmezse izin duser')
 })
 
 
@@ -909,7 +942,7 @@ export const CreateOperatorOrderResponse = zod.object({
 }),
   "since": zod.union([zod.string(),zod.null()]).describe('ISO 8601 UTC')
 }),zod.null()]),
-  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN']),zod.null()]),
+  "failure_code": zod.union([zod.enum(['PICK_FAILED', 'DROP_FAILED', 'NAV_FAILED', 'CANCELLED_BY_OPERATOR', 'CANCELLED_BY_ERP', 'ROBOT_LOST', 'FLEET_RESTART', 'UNKNOWN', 'BATTERY_CRITICAL', 'ENERGY_INSUFFICIENT', 'CHARGE_TARGET_UNAUTHORIZED', 'DOCK_FAILED', 'CHARGE_NOT_CONFIRMED']),zod.null()]),
   "message": zod.string(),
   "metadata": zod.record(zod.string(), zod.unknown()),
   "created": zod.union([zod.string(),zod.null()]),
