@@ -60,6 +60,11 @@ export default {
 
   "legend.pallet": "Pallet", "legend.reserved": "Reserved", "legend.pick": "Selected pick",
   "legend.drop": "Selected drop", "legend.hold": "Yielding",
+  "map.retry": "Retry",
+  "map.error.http": "Map {map} could not be fetched (HTTP {status}).", "map.error.parse": "Could not read map {map} (malformed JSON).",
+  "map.error.invalid": "Map {map} metadata is invalid (origin, resolution or size).",
+  "map.error.timeout": "Map {map} timed out.", "map.error.network": "Could not load map {map} (connection error).",
+  "map.error.image": "Map image {map} could not be loaded; positions are correct, background is missing.",
   "map.loading": "Loading map", "map.zone_busy": "{robot} working", "map.aria": "Fleet map",
 
   "state.idle": "Idle", "state.busy": "On task", "state.charging": "Charging", "state.estop": "Emergency stop",

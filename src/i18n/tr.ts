@@ -60,6 +60,11 @@ export default {
 
   "legend.pallet": "Palet", "legend.reserved": "Göreve ayrılmış", "legend.pick": "Seçili alma",
   "legend.drop": "Seçili bırakma", "legend.hold": "Yol veriyor",
+  "map.retry": "Yeniden dene",
+  "map.error.http": "{map} haritası sunucudan alınamadı (HTTP {status}).", "map.error.parse": "{map} harita bilgisi okunamadı (bozuk JSON).",
+  "map.error.invalid": "{map} harita bilgisi geçersiz (orijin, çözünürlük veya boyut hatalı).",
+  "map.error.timeout": "{map} haritası zaman aşımına uğradı.", "map.error.network": "{map} haritası yüklenemedi (bağlantı hatası).",
+  "map.error.image": "{map} harita görseli yüklenemedi; konumlar doğru, arka plan eksik.",
   "map.loading": "Harita yükleniyor", "map.zone_busy": "{robot} çalışıyor", "map.aria": "Filo haritası",
 
   "state.idle": "Boşta", "state.busy": "Görevde", "state.charging": "Şarjda", "state.estop": "Acil durdurma",

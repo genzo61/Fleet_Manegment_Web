@@ -31,6 +31,10 @@ export interface StateRobot {
   payload_kg?: number;
   gnss?: Gnss | null;
   autopilot?: Autopilot | null;
+  /** Robot profili (small | port_large | movera_cart ...). Karma filoda robot bazli; eski backend gondermez. */
+  profile?: string | null;
+  /** Robot bazli govde / yuk olculeri (m). Yoksa state.profiles[profile], sonra state.dims kullanilir. */
+  dims?: Partial<Dims> | null;
 }
 
 export interface StateTask {
@@ -73,6 +77,7 @@ export interface StateAlarm {
 
 export interface StatePallet { id: string; location?: string | null }
 export interface LogLine { t: number; text: string; level: string; robot?: string | null }
+/** Govde (robot_*) ve yuk (load_*) olculeri, metre. Gorsel paylar dahil degildir. */
 export interface Dims { robot_length: number; robot_width: number; load_length: number; load_width: number }
 
 export interface FleetState {
@@ -97,6 +102,8 @@ export interface FleetState {
   holds?: Record<string, { by?: string }>;
   zones?: Record<string, { label: string; rect: [number, number, number, number] }>;
   dims?: Dims;
+  /** Profil adi -> olculer (karma filo; events.schema.json FleetState.profiles). */
+  profiles?: Record<string, Partial<Dims>>;
   stats?: Record<string, number>;
   [key: string]: unknown;
 }

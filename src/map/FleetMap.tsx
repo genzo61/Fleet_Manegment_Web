@@ -1,31 +1,45 @@
 import { memo, type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FleetState, Plan, StateStation } from "@/api/live";
+import type { FleetState, Plan, StateRobot, StateStation } from "@/api/live";
 import { useT } from "@/app/i18n";
 import { useLive } from "@/app/live";
 import Icon from "@/components/Icon";
 import { robotColor, robotLabel } from "@/components/Status";
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/card";
+import { fleetDims, robotDims, robotGeometry, VISUAL } from "@/map/dims";
+import { loadMapMeta, MapLoadError, type MapMeta } from "@/map/mapMeta";
 
-interface MapMeta { width: number; height: number; resolution: number; origin: [number, number, number] }
 type View = { x: number; y: number; w: number; h: number };
 export type Selection = { pick?: string; drop?: string };
 
-// Fabrika bolgeleri (dunyadaki zeminlerle ayni; cx, cy, sx, sy metre). Liman bolgeleri state.zones'tan gelir.
+// Fabrika bolgeleri (dunyadaki zeminlerle ayni; cx, cy, sx, sy metre) yalniz 'map' (fabrika) haritasinda.
+// Liman bolgeleri state.zones'tan gelir; bolgesi tanimsiz sahalarda (akis, kapali depo, karma) bolge cizilmez.
 const FACTORY_ZONES = [
   { key: "inbound", cx: 7.5, cy: -8.6, sx: 11, sy: 6.4 }, { key: "storage", cx: 21.5, cy: -8.6, sx: 13, sy: 6.4 },
   { key: "production", cx: 20.5, cy: 6.0, sx: 15, sy: 3.8 }, { key: "outbound", cx: 31.3, cy: 0, sx: 5, sy: 9 },
   { key: "charge", cx: 0.6, cy: 0, sx: 2.6, sy: 5.4 },
 ];
 
-function useMapMeta(name: string) {
-  const [meta, setMeta] = useState<MapMeta | null>(null);
+const placed = (r: StateRobot) => Number.isFinite(r.x) && Number.isFinite(r.y);
+
+type MapLoad = { name: string; attempt: number; meta?: MapMeta; error?: MapLoadError };
+
+/** Harita meta verisi. Sonuc (name, attempt) ile etiketlenir: harita degisince onceki haritanin verisi
+ *  hic kullanilmaz, geciken eski istek iptal edilir ve sonucu yok sayilir. */
+function useMapMeta(name: string | null, attempt: number): MapLoad | null {
+  const [res, setRes] = useState<MapLoad | null>(null);
   useEffect(() => {
-    let alive = true;
-    fetch(`${name}.json`).then((r) => r.json()).then((m: MapMeta) => alive && setMeta(m)).catch(() => {});
-    return () => { alive = false; };
-  }, [name]);
-  return meta;
+    if (!name) return undefined;
+    const ctl = new AbortController();
+    loadMapMeta(name, { signal: ctl.signal }).then(
+      (meta) => { if (!ctl.signal.aborted) setRes({ name, attempt, meta }); },
+      (e: unknown) => {
+        if (ctl.signal.aborted) return;
+        setRes({ name, attempt, error: e instanceof MapLoadError ? e : new MapLoadError("network", String(e)) });
+      });
+    return () => ctl.abort();
+  }, [name, attempt]);
+  return res && res.name === name && res.attempt === attempt ? res : null;
 }
 
 // Durum gifi (robot donse de dik kalir): gorevde ucgen, bosta daire, sarj simsek, e-stop kare, cevrimdisi carpi
@@ -53,7 +67,8 @@ const Stations = memo(function Stations({ stations, Y, deg, LL, LW, selection, h
              className={`station st-${s.type} ${s.pallet ? "full" : "empty"} ${s.reserved_by ? "reserved" : ""} ${sel} ${hl}${clickable ? " clickable" : ""}`}
              onClick={clickable ? (e) => { e.stopPropagation(); onStation(s); } : undefined}>
             <title>{`${s.name}${s.pallet ? ` · ${s.pallet}` : ""}${s.reserved_by ? ` · ${s.reserved_by}` : ""}`}</title>
-            <rect x={-(LL / 2 + 0.12)} y={-(LW / 2 + 0.12)} width={LL + 0.24} height={LW + 0.24} className="st-frame" />
+            <rect x={-(LL / 2 + VISUAL.stationPad)} y={-(LW / 2 + VISUAL.stationPad)} width={LL + 2 * VISUAL.stationPad}
+                  height={LW + 2 * VISUAL.stationPad} className="st-frame" />
             {s.pallet && <rect x={-LL / 2} y={-LW / 2} width={LL} height={LW} className="st-pallet" />}
           </g>
         );
@@ -71,8 +86,17 @@ export default function FleetMap({ state, plans = {}, selection, onStation, sele
   highlight?: Set<string>; height?: number }) {
   const t = useT();
   const { now } = useLive();
-  const mapName = state?.map || "map";
-  const meta = useMapMeta(mapName);
+  // Baglanti koparken (state null) son harita korunur; ilk state gelmeden varsayilan harita yuklenmez
+  const current = state ? state.map || "map" : null;
+  const [lastMap, setLastMap] = useState(current);
+  if (current && current !== lastMap) setLastMap(current);
+  const mapName = current ?? lastMap;
+  const [attempt, setAttempt] = useState(0);
+  const loaded = useMapMeta(mapName, attempt);
+  const meta = loaded?.meta ?? null;
+  const imgKey = `${mapName}#${attempt}`;
+  const [imgFailed, setImgFailed] = useState<string | null>(null);
+  const retry = () => setAttempt((a) => a + 1);
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setView] = useState<View | null>(null);           // SVG birimleri
   const drag = useRef<{ x: number; y: number; view: View; moved: boolean; dist: number | null } | null>(null);
@@ -84,7 +108,7 @@ export default function FleetMap({ state, plans = {}, selection, onStation, sele
     return { x: meta.origin[0], y: 0, w, h, top: meta.origin[1] + h };
   }, [meta]);
   useEffect(() => {
-    if (base) setView({ x: base.x, y: base.y, w: base.w, h: base.h });
+    setView(base ? { x: base.x, y: base.y, w: base.w, h: base.h } : null);
   }, [base]);
 
   const zoom = useCallback((factor: number, cx?: number, cy?: number) => {
@@ -148,19 +172,27 @@ export default function FleetMap({ state, plans = {}, selection, onStation, sele
   };
   const guardClick = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => { if (!drag.current?.moved) fn(...a); };
 
+  if (loaded?.error) {
+    return (
+      <Empty role="alert" className="flex flex-col items-center gap-3 rounded-b-md bg-[var(--map-floor)]" style={height ? { height } : undefined}>
+        <span><Icon name="warn" size={18} className="mr-1.5 inline align-[-3px]" />{t(`map.error.${loaded.error.kind}`, { map: mapName ?? "", status: loaded.error.detail ?? "" })}</span>
+        <Button size="sm" onClick={retry}><Icon name="refresh" size={16} />{t("map.retry")}</Button>
+      </Empty>
+    );
+  }
   if (!meta || !view || !base) return <Empty>{t("map.loading")}</Empty>;
 
   const Y = (y: number) => base.top - y;
   const deg = (yaw: number) => (-yaw * 180) / Math.PI;
   const locks = state?.locks || {};
-  const dm = state?.dims || { robot_length: 0.8, robot_width: 0.38, load_length: 1.2, load_width: 0.8 };
-  const RL = dm.robot_length, RW = dm.robot_width + 0.12, LL = dm.load_length, LW = dm.load_width;
+  const fd = fleetDims(state);
+  const LL = fd.load_length, LW = fd.load_width;   // istasyon yuk olcusu (filo geneli)
   const zones: { key: string; label: string; cx: number; cy: number; sx: number; sy: number }[] = state?.zones
     ? Object.entries(state.zones).map(([key, z]) => ({ key, label: z.label, cx: z.rect[0], cy: z.rect[1], sx: z.rect[2], sy: z.rect[3] }))
-    : FACTORY_ZONES.map((z) => ({ ...z, label: t(`zone.${z.key}`) }));
+    : mapName === "map" ? FACTORY_ZONES.map((z) => ({ ...z, label: t(`zone.${z.key}`) })) : [];  // sabit bolgeler yalniz fabrika haritasinda
   const robots = state?.robots || [];
   const holds = state?.holds || {};
-  const gr = Math.max(0.32, RW * 0.5);
+  const geo = new Map(robots.map((r) => [r.name, robotGeometry(robotDims(r, state), !!r.loaded)]));
 
   return (
     <div className="relative rounded-b-md bg-[var(--map-floor)]" style={height ? { height } : undefined}>
@@ -186,7 +218,10 @@ export default function FleetMap({ state, plans = {}, selection, onStation, sele
             </g>
           );
         })}
-        <image href={`${mapName}.png`} x={base.x} y={0} width={base.w} height={base.h} preserveAspectRatio="none" className="map-img" />
+        {imgFailed !== imgKey && (
+          <image key={imgKey} href={`${mapName}.png${attempt ? `?r=${attempt}` : ""}`} x={base.x} y={0} width={base.w} height={base.h}
+                 preserveAspectRatio="none" className="map-img" onError={() => setImgFailed(imgKey)} />
+        )}
         <Stations stations={state?.stations || []} Y={Y} deg={deg} LL={LL} LW={LW} selection={selection}
                   highlight={highlight} onStation={onStation ? guardClick(onStation) : null} />
         {robots.map((r, i) => {
@@ -196,26 +231,35 @@ export default function FleetMap({ state, plans = {}, selection, onStation, sele
                            points={p.pts.map(([x, y]) => `${x},${Y(y)}`).join(" ")} />;
         })}
         {robots.map((r, i) => {
+          if (!placed(r)) return null;   // konumu bilinmeyen robot (0, 0)'a cizilmez
           const s = r.estop ? "estop" : r.state;
+          const g = geo.get(r.name)!;
+          const BL = g.body.l, BW = g.body.w;
           return (
             <g key={r.name} className={`robot-g ${s}${selectedRobot === r.name ? " selected" : ""}`}
                onClick={onRobot ? guardClick(() => onRobot(r.name)) : undefined}>
               <title>{`${robotLabel(r.name)} · ${t(`state.${s}`)}${r.loaded ? ` · ${r.pallet || t("robot.pallet")}` : ""}`}</title>
               <g transform={`translate(${r.x ?? 0} ${Y(r.y ?? 0)}) rotate(${deg(r.yaw ?? 0)})`}>
-                {holds[r.name] && <circle r={Math.max(0.95, RL * 0.75)} className="robot-hold" />}
-                <circle r={Math.max(0.8, RL * 0.68)} className="robot-ring" />
-                {r.loaded && <rect x={-(LL / 2 + 0.02)} y={-(LW / 2 + 0.02)} width={LL + 0.04} height={LW + 0.04} className="robot-load" />}
-                <rect x={-RL / 2} y={-RW / 2} width={RL} height={RW} rx={0.08} fill={robotColor(r.name, i)} className="robot-body" />
-                <path d={`M ${RL / 2 + 0.14} 0 L ${RL / 2 - 0.18} ${-RW * 0.42} L ${RL / 2 - 0.18} ${RW * 0.42} Z`} className="robot-nose" />
+                {holds[r.name] && <circle r={g.hold} className="robot-hold" />}
+                <circle r={g.ring} className="robot-ring" />
+                {r.loaded && <rect x={-g.load.l / 2} y={-g.load.w / 2} width={g.load.l} height={g.load.w} className="robot-load" />}
+                <rect x={-BL / 2} y={-BW / 2} width={BL} height={BW} rx={0.08} fill={robotColor(r.name, i)} className="robot-body" />
+                <path d={`M ${BL / 2 + 0.14} 0 L ${BL / 2 - 0.18} ${-BW * 0.42} L ${BL / 2 - 0.18} ${BW * 0.42} Z`} className="robot-nose" />
               </g>
-              <g transform={`translate(${r.x ?? 0} ${Y(r.y ?? 0)})`}><circle r={gr} fill="rgba(0,0,0,0.45)" /><Glyph s={s} r={gr} /></g>
+              <g transform={`translate(${r.x ?? 0} ${Y(r.y ?? 0)})`}><circle r={g.glyph} fill="rgba(0,0,0,0.45)" /><Glyph s={s} r={g.glyph} /></g>
             </g>
           );
         })}
-        {robots.map((r) => (
-          <text key={`${r.name}t`} x={r.x} y={Y(r.y ?? 0) - Math.max(0.85, RL * 0.68)} className="robot-tag">{robotLabel(r.name)}</text>
+        {robots.filter(placed).map((r) => (
+          <text key={`${r.name}t`} x={r.x} y={Y(r.y ?? 0) - (geo.get(r.name)!.ring + 0.05)} className="robot-tag">{robotLabel(r.name)}</text>
         ))}
       </svg>
+      {imgFailed === imgKey && (
+        <div role="alert" className="absolute left-2.5 top-2.5 z-[2] flex items-center gap-2 rounded-md border bg-surface px-3 py-1.5 text-[0.85rem]">
+          <Icon name="warn" size={16} />{t("map.error.image", { map: mapName ?? "" })}
+          <Button size="sm" onClick={retry}><Icon name="refresh" size={14} />{t("map.retry")}</Button>
+        </div>
+      )}
     </div>
   );
 }
