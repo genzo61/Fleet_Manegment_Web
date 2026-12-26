@@ -248,3 +248,59 @@ Otonom repodaki commit edilmemiş değişiklikler yalnızca **okunarak** incelen
   - `npm run sync:api && npm run gen:api`. `api/openapi.yaml` şu an otonom HEAD ile aynı; yeni şema henüz commit edilmediği için senkronlanmadı.
   - Yeni özelliklerin paneldeki karşılığı: acil durdurma kalkınca robot hareket etmiyor, `restart_required` oluyor ve `POST /api/v2/restart` bekliyor. Ayrıca `charge_lock` ve `charge` (şarj durumu) eklendi. Panelde bunlar henüz gösterilmiyor; e-stop kaldırıldıktan sonra operatörün robotu yeniden başlatabileceği bir arayüz gerekecek.
   - Backend değişiklikleriyle e2e (`npm run test:e2e`) tekrar çalıştırılmalı.
+
+## 11. Hareket izni, şarj durumu ve pil uyarıları (2026-12-27)
+
+Anlamlar otonom repodan yalnızca okunarak alındı: `fleet_core.py`, `fleet_service.py`, `movera_tasks/charging.py`, `robot_agent.py`, `docs/CART_RESILIENCE.md`.
+
+| Madde | Durum |
+|---|---|
+| 1. API senkronizasyonu | Yapıldı: otonom `fix/autonomy-safety-and-fleet-reliability` @ `12f20b9` (commit edilmiş hali) |
+| 2. Hareket izni butonu | Yapıldı |
+| 3. Şarj durumu | Yapıldı |
+| 4. Pil ve güvenlik uyarıları | Yapıldı |
+
+### 11.1 API senkronizasyonu
+- Şema `MOVERA_API_SPEC_URL=file://… npm run sync:api` ile otonom reponun commit edilmiş halinden (`git show 12f20b9:docs/api/openapi.yaml`) alındı, ardından `npm run gen:api` çalıştırıldı.
+- Yeni modeller: `RestartRequest`, `RestartState`, `ChargeStatus`, `RobotDims`. Yeni hata kodları: `ESTOP_ACTIVE`, `ROBOT_OFFLINE`, `BATTERY_CRITICAL`, `ENERGY_INSUFFICIENT`, `CHARGE_TARGET_UNAUTHORIZED`, `DOCK_FAILED`, `CHARGE_NOT_CONFIRMED`. Hepsinin TR/EN çevirisi var.
+- Geçici elle yazılmış istemci kaldırıldı; üretilmiş `authorizeRestart` kullanılıyor.
+- **Dikkat:** otonom branch henüz `main`'e birleşmedi. CI'daki `api-drift` işi (`main` ile karşılaştırır) birleşene kadar **uyarı** verir. Bu yalnızca bir uyarı, CI'yı kırmaz. Birleşmeden sonra `npm run sync:api` (varsayılan `main`) fark üretmemeli.
+
+### 11.2 Hareket izni
+- Robot kartında, `restart_required` ve e-stop kalkmışsa "Hareket izni ver" düğmesi çıkıyor, onay istiyor (`robot: <ad>`). Her ekranda bir şerit tüm filo için izin veriyor (`robot: "all"`).
+- Düğme şu durumlarda pasif:
+  - robot bağlı değil (`offline`); şerit bağlı olmayanları ayrıca listeliyor,
+  - canlı veri bayat,
+  - izin zaten yolda.
+- E-stop sürerken izin düğmesi gösterilmiyor. Yetki `fleet.control`.
+- İzin gelene kadar "Şarja gönder" ve "İstasyona gönder" pasif, çünkü robot izin almadan hareket edemez.
+- **Onay bekleme:**
+  - Backend izni gönderiyor; kilit, robot onaylayınca (genelde < 1 sn) kalkıyor. 5 sn içinde onay gelmezse izin düşüyor.
+  - Panel gönderdiği izinleri 6 sn boyunca "İzin gönderildi, robot onayı bekleniyor" olarak gösteriyor ve bu sürede tekrar izin istemiyor.
+  - Süre dolduğu halde robot hâlâ bekliyorsa "İzin robotta onaylanmadı, yeniden verin" uyarısı çıkıyor ve düğme yeniden açılıyor.
+  - Kayıt panel tarafında tutuluyor (`src/app/safety.ts`, `grantStore`) ve robot onaylayınca siliniyor.
+- **Ret ve boş cevap:**
+  - Tek robot için `409 ESTOP_ACTIVE` / `ROBOT_OFFLINE` anlaşılır mesajla gösteriliyor.
+  - `all` isteğine boş `authorized` dönerse panel "Gönderilecek izin yok" diyor, yanıltıcı "gönderildi" demiyor.
+- **E-stop kaldırma metni düzeltildi:** "Kaldırmak robotları hareket ettirmez: her robot ayrıca hareket izni bekler."
+
+### 11.3 Şarj durumu
+- Adımlar ayrı ayrı gösteriliyor: İstasyona ulaştı → Hizalandı (`docked`) → Temas var (`contact`) → Şarj oluyor (`charging`). Bayraklar ajanın bildirdiği gibi gösteriliyor.
+- Şarj hatası (`fault`) ayrıca gösteriliyor. Robot istasyondan uzaktaysa yalnızca hata görünüyor, adımlar listelenmiyor.
+- `source: simulated` "tahmini" olarak etiketleniyor; donanım ölçümünde etiket yok.
+- "İstasyona ulaştı" bilgisini backend göndermiyor. Panel bunu robotun kendi şarj istasyonuna ≤ 0.5 m yakınlığından türetiyor (`robot_agent.dock_charger` ile aynı eşik). Backend'e açık bir `arrived` alanı eklenmesi önerilir.
+
+### 11.4 Pil ve güvenlik uyarıları
+- `charge_lock` için kartta "Kritik pil: şarj olana kadar görev almaz".
+- `ENERGY_INSUFFICIENT` için kartta hata ve her ekranda kırmızı bir şerit (Alarmlar bağlantısıyla). Kilit uyarısı bu durumda tekrarlanmıyor.
+- Yeni alarm türleri TR/EN çevrildi: `charge_failed`, `charger_blocked`, `battery_loaded`.
+
+### 11.5 Testler
+- Birim: `src/__tests__/safety.test.tsx`, 20 test; toplam **105**, karıştırılmış sırada da geçiyor. Kasıtlı bozma denemesiyle testlerin "bağlı olmayan robota izin" hatasını yakaladığı doğrulandı.
+- E2E: `e2e/restart.spec.ts`, gerçek backend ile:
+  - acil durdurma → kaldırma onay metni → izin şeridi → bağlı olmayan robotlar → pasif düğme,
+  - `all` isteği için `200` ve boş `authorized` → "Gönderilecek izin yok",
+  - tek robot isteği için `409 ROBOT_OFFLINE` → anlaşılır mesaj.
+  - Toplam e2e **12/12**.
+- Temiz `npm ci`, lint, typecheck, build ve `gen:api` kararlılığı doğrulandı. Robotlar ekranı ekran görüntüsüyle gözden geçirildi.
+- **Çalıştırılmayan:** gerçek ROS köprüsü ile robotun izni onaylaması (onay bekleme → kilit kalkması). Köprüsüz e2e ortamında robotlar çevrimdışı. Bu akış birim testleriyle kapsandı; simülasyon veya fiziksel robotla denenmeli.
