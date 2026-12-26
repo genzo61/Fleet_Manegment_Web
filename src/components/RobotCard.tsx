@@ -1,13 +1,16 @@
 import type { CSSProperties } from "react";
 import { useState } from "react";
-import { gotoRobot, setEstop } from "@/api/generated/movera";
+import { authorizeRestart, gotoRobot, setEstop } from "@/api/generated/movera";
 import type { Autopilot as AutopilotT, Detection, Gnss, StateRobot, StateTask } from "@/api/live";
 import { Can } from "@/app/auth";
 import { useI18n } from "@/app/i18n";
 import { useLive } from "@/app/live";
+import { canRestart, needsRestart } from "@/app/safety";
+import { useGrants } from "@/app/useGrants";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog, DialogActions, Modal } from "./Dialog";
 import Icon from "./Icon";
+import { ChargeSteps, SafetyBadges } from "./RobotSafety";
 import { Battery, RobotStateBadge, robotColor, robotLabel } from "./Status";
 import { Badge, type BadgeTone } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -57,7 +60,9 @@ export default function RobotCard({ r, i = 0, task, hold, tags, policy, compact,
   const { t } = useI18n();
   const { state, stale } = useLive();
   const { run, busy } = useAction();
-  const [ask, setAsk] = useState<"estop" | "goto" | null>(null);
+  const grants = useGrants();
+  const grant = grants.of(r);
+  const [ask, setAsk] = useState<"estop" | "goto" | "restart" | null>(null);
   const [target, setTarget] = useState("");
   const stations = (state?.stations || []).filter((s) => !s.pallet || s.type === "charge");
   const label = robotLabel(r.name);
@@ -75,6 +80,8 @@ export default function RobotCard({ r, i = 0, task, hold, tags, policy, compact,
         {r.state === "offline" ? t("robot.no_news") : r.step || "—"}
       </p>
       <Battery value={r.battery} />
+      <SafetyBadges r={r} grant={grant} />
+      <ChargeSteps r={r} />
       {!compact && (r.gnss || r.autopilot) && <div className="flex flex-wrap gap-1.5"><Rtk g={r.gnss} /><Autopilot a={r.autopilot} /></div>}
       <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[0.86rem]">
         <Row label={t("robot.task")}>
@@ -100,12 +107,18 @@ export default function RobotCard({ r, i = 0, task, hold, tags, policy, compact,
           <Button size="sm" variant={r.estop ? "default" : "destructive"} onClick={() => setAsk("estop")}>
             <Icon name={r.estop ? "play" : "stop"} size={16} />{r.estop ? t("robot.release") : t("robot.stop")}
           </Button>
-          <Button size="sm" disabled={stale || r.state !== "idle" || r.estop}
+          {needsRestart(r) && (
+            <Button size="sm" variant="primary" disabled={!canRestart(r, stale) || grant === "pending"} onClick={() => setAsk("restart")}
+                    title={r.state === "offline" ? t("restart.offline") : undefined}>
+              <Icon name="play" size={16} />{t("restart.button")}
+            </Button>
+          )}
+          <Button size="sm" disabled={stale || r.state !== "idle" || r.estop || needsRestart(r)}
                   onClick={() => run(() => gotoRobot(r.name, {}), t("common.done")).catch(() => {})}>
             <Icon name="bolt" size={16} />{t("robot.charge")}
           </Button>
           {!compact && (
-            <Button size="sm" variant="ghost" disabled={stale || r.state !== "idle" || r.estop} onClick={() => setAsk("goto")}>
+            <Button size="sm" variant="ghost" disabled={stale || r.state !== "idle" || r.estop || needsRestart(r)} onClick={() => setAsk("goto")}>
               <Icon name="route" size={16} />{t("robot.goto")}
             </Button>
           )}
@@ -117,6 +130,13 @@ export default function RobotCard({ r, i = 0, task, hold, tags, policy, compact,
                        body={r.estop ? t("estop.release_body") : null}
                        confirmLabel={r.estop ? t("estop.release_ok") : t("robot.stop")} onCancel={() => setAsk(null)}
                        onConfirm={() => run(() => setEstop({ robot: r.name, on: !r.estop })).catch(() => {}).finally(() => setAsk(null))} />
+      )}
+      {ask === "restart" && (
+        <ConfirmDialog title={t("restart.title_robot", { robot: label })} body={t("restart.body")} busy={busy}
+                       confirmLabel={t("restart.ok")} onCancel={() => setAsk(null)}
+                       onConfirm={() => run(() => authorizeRestart({ robot: r.name }),
+                                            (res) => res.authorized.includes(r.name) ? t("restart.done", { robots: label }) : t("restart.none"))
+                         .then((res) => grants.mark(res.authorized)).catch(() => {}).finally(() => setAsk(null))} />
       )}
       {ask === "goto" && (
         <Modal title={t("robot.goto_title", { robot: label })} onClose={() => setAsk(null)}>

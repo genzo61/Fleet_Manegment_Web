@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { setDispatch } from "@/api/generated/movera";
+import { authorizeRestart, setDispatch } from "@/api/generated/movera";
 import { Link } from "@tanstack/react-router";
 import { Can, useAuth } from "@/app/auth";
 import { fmtTime, useI18n } from "@/app/i18n";
 import { useLive } from "@/app/live";
+import { canRestart, energyInsufficient, needsRestart } from "@/app/safety";
+import { useGrants } from "@/app/useGrants";
 import { ConfirmDialog } from "@/components/Dialog";
 import Icon from "@/components/Icon";
+import { robotLabel } from "@/components/Status";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/components/useAction";
 import { EstopBand } from "./Estop";
@@ -34,6 +37,62 @@ export function PausedBand() {
                        onConfirm={() => run(() => setDispatch({ on: true }), t("common.done")).catch(() => {})
                          .finally(() => setAsk(false))} />
       )}
+    </div>
+  );
+}
+
+/** Acil durdurma kalkti, robotlar hareket izni bekliyor (kaldirmak hareketi baslatmaz). */
+export function RestartBand() {
+  const { t } = useI18n();
+  const { state, stale } = useLive();
+  const { run, busy } = useAction();
+  const [ask, setAsk] = useState(false);
+  const grants = useGrants();
+  const waiting = (state?.robots || []).filter(needsRestart);
+  if (!waiting.length) return null;
+  const pending = waiting.filter((r) => grants.of(r) === "pending");
+  const unconfirmed = waiting.filter((r) => grants.of(r) === "unconfirmed");
+  const ready = waiting.filter((r) => canRestart(r, stale) && grants.of(r) !== "pending");
+  const offline = waiting.filter((r) => r.state === "offline");
+  const names = (rs: typeof waiting) => rs.map((r) => robotLabel(r.name)).join(", ");
+  return (
+    <div className={`${band} border-b border-warn bg-[color-mix(in_srgb,var(--warn)_22%,var(--surface))]`} role="alert">
+      <Icon name="pause" size={22} />
+      <span className="flex-1">
+        {t("restart.band", { robots: names(waiting) })}
+        {offline.length > 0 && <small className="block font-medium">{t("restart.offline_some", { robots: names(offline) })}</small>}
+        {pending.length > 0 && <small className="block font-medium">{t("restart.pending_some", { robots: names(pending) })}</small>}
+        {unconfirmed.length > 0 && <small className="block font-medium">{t("restart.unconfirmed_some", { robots: names(unconfirmed) })}</small>}
+      </span>
+      <Can perm="fleet.control">
+        <Button variant="warn" size="sm" disabled={!ready.length} onClick={() => setAsk(true)}
+                title={!ready.length ? t("restart.none") : undefined}>
+          <Icon name="play" size={16} />{t("restart.button")}
+        </Button>
+      </Can>
+      {ask && (
+        <ConfirmDialog title={t("restart.title_all", { robots: names(ready) })} body={t("restart.body")} busy={busy}
+                       confirmLabel={t("restart.ok")} onCancel={() => setAsk(false)}
+                       onConfirm={() => run(() => authorizeRestart({ robot: "all" }),
+                                            (res) => res.authorized.length ? t("restart.done", { robots: res.authorized.map(robotLabel).join(", ") })
+                                              : t("restart.none"))
+                         .then((res) => grants.mark(res.authorized)).catch(() => {}).finally(() => setAsk(false))} />
+      )}
+    </div>
+  );
+}
+
+/** Pil hedefe yetmiyor: robot (yukluyse yukuyle) guvenli durusta, operator gerekli. */
+export function EnergyBand() {
+  const { t } = useI18n();
+  const { state } = useLive();
+  const robots = (state?.robots || []).filter(energyInsufficient);
+  if (!robots.length) return null;
+  return (
+    <div className={`${band} border-b border-err bg-[color-mix(in_srgb,var(--err)_18%,var(--surface))]`} role="alert">
+      <Icon name="err" size={22} />
+      <span className="flex-1">{t("energy.band", { robots: robots.map((r) => robotLabel(r.name)).join(", ") })}</span>
+      <Button asChild size="sm"><Link to="/alarms">{t("energy.alarms")}</Link></Button>
     </div>
   );
 }
@@ -85,6 +144,8 @@ export default function Bands() {
   return (
     <div className="flex flex-col">
       <EstopBand />
+      <RestartBand />
+      <EnergyBand />
       <StaleBand />
       <PausedBand />
       <AccountBand />

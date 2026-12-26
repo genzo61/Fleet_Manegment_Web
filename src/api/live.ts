@@ -31,10 +31,26 @@ export interface StateRobot {
   payload_kg?: number;
   gnss?: Gnss | null;
   autopilot?: Autopilot | null;
+  /** Acil durdurma kalkti; robot hareket icin ayrica yeniden baslatma izni (POST /restart) bekliyor. */
+  restart_required?: boolean;
+  /** Kritik pil kilidi: robot sarj olana kadar tasima almaz. */
+  charge_lock?: boolean;
+  /** Sarj durumu (ajan bildirir). source = simulated: tahmin, hardware: olcum. */
+  charge?: ChargeStatus | null;
   /** Robot profili (small | port_large | movera_cart ...). Karma filoda robot bazli; eski backend gondermez. */
   profile?: string | null;
   /** Robot bazli govde / yuk olculeri (m). Yoksa state.profiles[profile], sonra state.dims kullanilir. */
   dims?: Partial<Dims> | null;
+}
+
+/** docked: sarj noktasina hizalandi; contact: temas var; charging: akim var; fault: DOCK_FAILED, CONTACT_LOST,
+ *  CHARGE_NOT_CONFIRMED, ENERGY_INSUFFICIENT ... (events.schema.json StateRobot.charge) */
+export interface ChargeStatus {
+  docked?: boolean;
+  contact?: boolean;
+  charging?: boolean;
+  source?: "simulated" | "hardware" | string;
+  fault?: string | null;
 }
 
 export interface StateTask {
@@ -104,6 +120,8 @@ export interface FleetState {
   dims?: Dims;
   /** Profil adi -> olculer (karma filo; events.schema.json FleetState.profiles). */
   profiles?: Record<string, Partial<Dims>>;
+  /** robot -> yeniden baslatma izni bekliyor mu (robots[i].restart_required ile ayni) */
+  restart_required?: Record<string, boolean>;
   stats?: Record<string, number>;
   [key: string]: unknown;
 }
