@@ -92,9 +92,9 @@ export function AuthProvider({ children, initialUser, initialLicense }: {
   const login = useCallback(async (username: string, password: string) => {
     await apiLogin({ username, password });
     // ad, izinler ve "parolani degistir" bilgisi /auth/me'de
-    const u = (await getMe()) as User;
-    qc.setQueryData(getGetMeQueryKey(), u);
-    setOverride(u);
+    const fresh = await getMe();
+    qc.setQueryData(getGetMeQueryKey(), fresh);
+    setOverride(fresh as User);
   }, [qc]);
   const logout = useCallback(async () => {
     try {

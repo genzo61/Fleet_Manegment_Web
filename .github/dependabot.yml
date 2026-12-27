@@ -7,6 +7,11 @@ updates:
     groups:
       web-minor:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint 8.x peer araligi: typescript >=4.8.4 <6.1.0 (TS 7 npm ci'yi ERESOLVE ile kirar).
+      # typescript-eslint TS 7'yi destekleyince bu kurali kaldirin.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
     commit-message: { prefix: "chore" }
 
   - package-ecosystem: docker

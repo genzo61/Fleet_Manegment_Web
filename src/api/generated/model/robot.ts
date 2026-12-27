@@ -19,7 +19,9 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { ChargeStatus } from './chargeStatus.ts';
 import type { RobotAutopilot } from './robotAutopilot.ts';
+import type { RobotDims } from './robotDims.ts';
 import type { RobotGnss } from './robotGnss.ts';
 import type { RobotLoadTypesItem } from './robotLoadTypesItem.ts';
 import type { RobotState } from './robotState.ts';
@@ -46,4 +48,13 @@ export interface Robot {
   payload_kg: number | null;
   /** Tasiyabildigi yuk tipleri: pallet (palet robotu), stand (MOVERA Cart yuk sehpasi) */
   load_types: RobotLoadTypesItem[];
+  /** Acil durdurma kalkti; hareket icin POST /restart ile izin gerekli */
+  restart_required?: boolean;
+  /** Kritik pil: robot sarj olana kadar tasima almaz */
+  charge_lock?: boolean;
+  /** Eski ajanlarda yok (null) */
+  charge?: ChargeStatus | null;
+  profile?: string | null;
+  /** Robot bazli olculer (karma filo) */
+  dims?: RobotDims | null;
 }
